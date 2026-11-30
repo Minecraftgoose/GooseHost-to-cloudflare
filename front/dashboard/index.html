@@ -61,7 +61,7 @@
     <!-- 全部用根绝对路径：本页会被 200 rewrite 到 /dashboard/deploy、/dashboard/mysite/xxx 等
          不同深度的 URL，相对路径会随地址栏变化而解析错。带 ?v= 的资源在 _headers 里长缓存，
          改内容时把版本号 +1 即可让浏览器拿新文件。 -->
-    <link rel="stylesheet" href="/dashboard/style.css?v=20261129">
+    <link rel="stylesheet" href="/dashboard/style.css?v=20261130">
     <link rel="stylesheet" href="/dashboard/copilot.css?v=20261125">
     <link rel="stylesheet" href="/theme.css?v=20261125">
 </head>
@@ -300,9 +300,10 @@
                     <div id="html-input-group">
                         <div class="form-group drop-target">
                             <label class="form-label">HTML 代码</label>
-                            <input type="file" id="fileInput" accept=".html,.htm" style="display:none;">
+                            <input type="file" id="fileInput" class="gh-file-input" accept=".html,.htm,text/html,text/plain">
                             <textarea id="deploy-html" placeholder="拖拽 .html 文件到此处，或粘贴代码..."></textarea>
                             <div class="drop-hint"><i class="fas fa-cloud-upload-alt"></i> 拖拽文件到输入框，或 <label for="fileInput" class="file-link">点击选择</label></div>
+                            <span class="gh-file-name" id="htmlFileName" role="status"></span>
                         </div>
                     </div>
 
@@ -310,13 +311,14 @@
                     <div id="md-input-group" style="display:none;">
                         <div class="form-group drop-target">
                             <label class="form-label">Markdown 内容</label>
-                            <input type="file" id="mdFileInput" accept=".md,.markdown" style="display:none;">
+                            <input type="file" id="mdFileInput" class="gh-file-input" accept=".md,.markdown,text/markdown,text/plain">
                             <textarea id="deploy-md" placeholder="拖拽 .md 文件到此处，或粘贴内容..."></textarea>
                             <div class="drop-hint"><i class="fas fa-cloud-upload-alt"></i> 拖拽文件到输入框，或 <label for="mdFileInput" class="file-link">点击选择</label></div>
                             <div class="form-hint">
                                 <i class="fas fa-info-circle"></i>
                                 支持标准 Markdown 语法，将自动渲染为 HTML
                             </div>
+                            <span class="gh-file-name" id="mdFileName" role="status"></span>
                         </div>
                     </div>
 
@@ -327,8 +329,8 @@
                             <div class="file-drop-zone" id="projDropZone">
                                 <i class="fas fa-cloud-upload-alt"></i>
                                 <p>拖拽 zip 压缩包到此处，或 <label for="projInput" class="file-link">点击选择</label></p>
-                                <input type="file" id="projInput" accept=".zip" style="display:none;">
-                                <span id="projFileName" class="file-name"></span>
+                                <input type="file" id="projInput" class="gh-file-input" accept=".zip,application/zip,application/x-zip-compressed">
+                                <span id="projFileName" class="file-name gh-file-name"></span>
                             </div>
                             <div class="form-hint">
                                 <i class="fas fa-info-circle"></i>
@@ -651,9 +653,10 @@
                 <div id="html-editor-panel">
                     <div class="form-group drop-target">
                         <label class="form-label">HTML 代码</label>
-                        <input type="file" id="editFileInput" accept=".html,.htm" style="display:none;">
+                        <input type="file" id="editFileInput" class="gh-file-input" accept=".html,.htm,text/html,text/plain">
                         <textarea id="editHtml" placeholder="拖拽 .html 文件到此处，或粘贴代码..." style="padding:12px;"></textarea>
                         <div class="drop-hint"><i class="fas fa-cloud-upload-alt"></i> 拖拽文件到输入框，或 <label for="editFileInput" class="file-link">点击选择</label></div>
+                        <span class="gh-file-name" id="editHtmlFileName" role="status"></span>
                     </div>
                 </div>
 
@@ -661,9 +664,10 @@
                 <div id="md-editor-panel" style="display:none;">
                     <div class="form-group drop-target">
                         <label class="form-label">Markdown 内容</label>
-                        <input type="file" id="editMdFileInput" accept=".md,.markdown" style="display:none;">
+                        <input type="file" id="editMdFileInput" class="gh-file-input" accept=".md,.markdown,text/markdown,text/plain">
                         <textarea id="editMd" placeholder="拖拽 .md 文件到此处，或粘贴内容..." style="padding:12px;"></textarea>
                         <div class="drop-hint"><i class="fas fa-cloud-upload-alt"></i> 拖拽文件到输入框，或 <label for="editMdFileInput" class="file-link">点击选择</label></div>
+                        <span class="gh-file-name" id="editMdFileName" role="status"></span>
                     </div>
                 </div>
             </div>
@@ -694,7 +698,7 @@
 
     <script type="module" src="/squircle.js?v=20261125"></script>
     <script src="/auth-session.js?v=20261125"></script>
-    <script src="/dashboard/app.js?v=20261129"></script>
+    <script src="/dashboard/app.js?v=20261130"></script>
     <!-- showcase.js 是加图时唯一要动的文件，故意不带版本号：
          _headers 对它用 must-revalidate，改完刷新就生效，不用同步改 index.html。 -->
     <script src="/dashboard/showcase.js"></script>

@@ -2138,3 +2138,27 @@
         @media (prefers-reduced-motion: reduce) {
             .gh-tab, .gh-tab-pill { transition: none; }
         }
+
+        /* 文件输入视觉隐藏，保留 label 关联与移动端事件流 */
+        .gh-file-input {
+            position: absolute;
+            width: 1px; height: 1px;
+            padding: 0; margin: -1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            clip-path: inset(50%);
+            white-space: nowrap;
+            border: 0;
+        }
+        .gh-file-name {
+            display: block;
+            margin-top: .4rem;
+            font-size: .8rem;
+            color: #02ff8e;
+            word-break: break-all;
+        }
+        .gh-file-name:empty { display: none; }
+        .gh-file-name.error, .file-drop-zone .file-name.error { color: #ff6b6b; }
+        .drop-hint .file-link, .file-drop-zone .file-link { display: inline-flex; align-items: center; min-height: 32px; }
+        html[data-theme="light"] .gh-file-name { color: #007a42; }
+        html[data-theme="light"] .gh-file-name.error { color: #cf222e; }

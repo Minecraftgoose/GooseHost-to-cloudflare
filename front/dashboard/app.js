@@ -513,56 +513,111 @@
         }
 
         const fileInput = document.getElementById('fileInput');
-
         const mdFileInput = document.getElementById('mdFileInput');
+        const projInput = document.getElementById('projInput');
+        const projDropZone = document.getElementById('projDropZone');
+        window.projFiles = [];
+
+        /* 同一帧内的 change 与 input 只处理一次 */
+        function bindFileInput(input, handler) {
+            let queued = false;
+            const run = () => {
+                if (queued) return;
+                queued = true;
+                requestAnimationFrame(() => {
+                    queued = false;
+                    const f = input.files && input.files[0];
+                    if (!f) return;
+                    try { handler(f); } finally { input.value = ''; }
+                });
+            };
+            input.addEventListener('change', run);
+            input.addEventListener('input', run);
+        }
+
+        function setFileStatus(id, msg, isError) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = msg || '';
+            el.classList.toggle('error', !!isError);
+        }
+
+        function looksLikeText(file) {
+            const t = (file.type || '').toLowerCase();
+            if (!t || t.startsWith('text/')) return true;
+            return ['application/json', 'application/javascript', 'application/xml', 'application/xhtml+xml', 'application/octet-stream'].some(x => t.startsWith(x));
+        }
+
+        function looksLikeZip(file) {
+            if (/\.zip$/i.test(file.name)) return true;
+            const t = (file.type || '').toLowerCase();
+            return !t || t === 'application/octet-stream' || /zip/.test(t);
+        }
 
         function handleFile(file, target) {
             if (!file) return;
             const isMd = target === 'md';
-            const extRegex = isMd ? /\.(md|markdown)$/i : /\.(html?|htm)$/i;
-            const errorMsg = isMd ? '请上传 Markdown 文件' : '请上传 HTML 文件';
-            if (!file.name.match(extRegex)) {
-                showToast(errorMsg, 'error');
+            const nameEl = isMd ? 'mdFileName' : 'htmlFileName';
+            const errName = isMd ? '请上传 Markdown 文件' : '请上传 HTML 文件';
+            const extOk = isMd ? /\.(md|markdown)$/i.test(file.name) : /\.(html?|htm)$/i.test(file.name);
+            if (!extOk && !looksLikeText(file)) {
+                setFileStatus(nameEl, errName, true);
+                showToast(errName, 'error');
                 return;
             }
             if (file.size > 500 * 1024) {
+                setFileStatus(nameEl, '文件超过 500KB 限制', true);
                 showToast('文件超过 500KB 限制', 'error');
                 return;
             }
             const reader = new FileReader();
             reader.onload = (e) => {
                 const content = e.target.result;
-                if (isMd) {
-                    document.getElementById('deploy-md').value = content;
-                } else {
-                    document.getElementById('deploy-html').value = content;
+                if (typeof content === 'string' && content.indexOf('\u0000') >= 0) {
+                    setFileStatus(nameEl, '文件内容不是文本，请重新选择', true);
+                    showToast('文件内容不是文本', 'error');
+                    return;
                 }
+                document.getElementById(isMd ? 'deploy-md' : 'deploy-html').value = content;
+                setFileStatus(nameEl, '已选择：' + file.name);
                 showToast('已载入: ' + file.name);
             };
+            reader.onerror = () => {
+                setFileStatus(nameEl, '读取失败，请重新选择文件', true);
+                showToast('读取文件失败', 'error');
+            };
+            reader.onabort = reader.onerror;
             reader.readAsText(file);
         }
 
-        fileInput.addEventListener('change', (e) => handleFile(e.target.files[0], 'html'));
-        mdFileInput.addEventListener('change', (e) => handleFile(e.target.files[0], 'md'));
-
-        const projInput = document.getElementById('projInput');
-        const projDropZone = document.getElementById('projDropZone');
-        window.projFiles = [];
-
         function setProjFiles(fileList) {
             window.projFiles = Array.from(fileList || []).filter(f => f.size > 0);
-            const names = window.projFiles.map(f => f.webkitRelativePath || f.name);
             const label = document.getElementById('projFileName');
-            if (window.projFiles.length) {
-                label.textContent = names.length > 3 ? names.slice(0, 3).join(', ') + ' 等 ' + names.length + ' 个文件' : names.join(', ');
-                projDropZone.classList.add('has-file');
-            } else {
+            if (!label) return;
+            const list = window.projFiles;
+            if (!list.length) {
                 label.textContent = '';
+                label.classList.remove('error');
                 projDropZone.classList.remove('has-file');
+                return;
             }
+            if (!looksLikeZip(list[0])) {
+                window.projFiles = [];
+                label.textContent = '请选择 .zip 压缩包';
+                label.classList.add('error');
+                projDropZone.classList.remove('has-file');
+                showToast('请选择 .zip 压缩包', 'error');
+                return;
+            }
+            const names = list.map(f => f.webkitRelativePath || f.name);
+            label.textContent = names.length > 3 ? names.slice(0, 3).join(', ') + ' 等 ' + names.length + ' 个文件' : names.join(', ');
+            label.classList.remove('error');
+            projDropZone.classList.add('has-file');
         }
 
-        projInput.addEventListener('change', (e) => setProjFiles(e.target.files));
+        bindFileInput(fileInput, f => handleFile(f, 'html'));
+        bindFileInput(mdFileInput, f => handleFile(f, 'md'));
+        bindFileInput(projInput, f => setProjFiles([f]));
 
         projDropZone.addEventListener('dragover', (e) => {
             e.preventDefault();
@@ -621,35 +676,47 @@
         function handleEditFile(file, target) {
             if (!file) return;
             const isMd = target === 'md';
-            const extRegex = isMd ? /\.(md|markdown)$/i : /\.(html?|htm)$/i;
-            const errorMsg = isMd ? '请上传 Markdown 文件' : '请上传 HTML 文件';
-            if (!file.name.match(extRegex)) {
-                showToast(errorMsg, 'error');
+            const nameEl = isMd ? 'editMdFileName' : 'editHtmlFileName';
+            const errName = isMd ? '请上传 Markdown 文件' : '请上传 HTML 文件';
+            const extOk = isMd ? /\.(md|markdown)$/i.test(file.name) : /\.(html?|htm)$/i.test(file.name);
+            if (!extOk && !looksLikeText(file)) {
+                setFileStatus(nameEl, errName, true);
+                showToast(errName, 'error');
                 return;
             }
             if (file.size > 500 * 1024) {
+                setFileStatus(nameEl, '文件超过 500KB 限制', true);
                 showToast('文件超过 500KB 限制', 'error');
                 return;
             }
             const reader = new FileReader();
             reader.onload = (e) => {
                 const content = e.target.result;
-                if (isMd) {
-                    document.getElementById('editMd').value = content;
-                } else {
-                    document.getElementById('editHtml').value = content;
+                if (typeof content === 'string' && content.indexOf('\u0000') >= 0) {
+                    setFileStatus(nameEl, '文件内容不是文本，请重新选择', true);
+                    showToast('文件内容不是文本', 'error');
+                    return;
                 }
+                document.getElementById(isMd ? 'editMd' : 'editHtml').value = content;
+                setFileStatus(nameEl, '已选择：' + file.name);
                 showToast('已载入: ' + file.name);
             };
+            reader.onerror = () => {
+                setFileStatus(nameEl, '读取失败，请重新选择文件', true);
+                showToast('读取文件失败', 'error');
+            };
+            reader.onabort = reader.onerror;
             reader.readAsText(file);
         }
 
-        editFileInput.addEventListener('change', (e) => handleEditFile(e.target.files[0], 'html'));
-        editMdFileInput.addEventListener('change', (e) => handleEditFile(e.target.files[0], 'md'));
+        bindFileInput(editFileInput, f => handleEditFile(f, 'html'));
+        bindFileInput(editMdFileInput, f => handleEditFile(f, 'md'));
 
         function selectSiteType(type) {
             document.querySelectorAll('.type-option').forEach(el => el.classList.remove('selected'));
-            document.querySelector(`.type-option input[value="${type}"]`).closest('.type-option').classList.add('selected');
+            const radio = document.querySelector(`.type-option input[value="${type}"]`);
+            radio.checked = true;
+            radio.closest('.type-option').classList.add('selected');
 
             const htmlGroup = document.getElementById('html-input-group');
             const mdGroup = document.getElementById('md-input-group');
@@ -773,7 +840,7 @@
 
             if (siteType === 'project') {
                 const f = window.projFiles[0];
-                if (!f || !/\.zip$/i.test(f.name)) { showToast('请选择 .zip 压缩包', 'error'); return; }
+                if (!f || !looksLikeZip(f)) { showToast('请选择 .zip 压缩包', 'error'); return; }
                 try {
                     zipB64 = await blobToBase64(f);
                 } catch (err) {
@@ -825,6 +892,7 @@
                     document.getElementById('deploy-slug').value = '';
                     if (siteType === 'md') {
                         document.getElementById('deploy-md').value = '';
+                        setFileStatus('mdFileName', '');
                     } else if (siteType === 'project') {
                         window.projFiles = [];
                         projFileName.textContent = '';
@@ -832,6 +900,7 @@
                         projInput.value = '';
                     } else {
                         document.getElementById('deploy-html').value = '';
+                        setFileStatus('htmlFileName', '');
                     }
                     showToast('部署成功!');
                     if (document.getElementById('macosSubmit') && document.getElementById('macosSubmit').checked) {
