@@ -7,6 +7,7 @@ import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { runInBackground } from '../utils/request-context.js';
+import { notFound } from './serve.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -198,13 +199,15 @@ export async function handleServeProject(request, env, slug, subPath) {
     .maybeSingle();
 
   if (siteError || !site || site.type !== 'project') {
-    return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    return notFound('站点不存在');
   }
 
-  let rel = (subPath || '').trim();
-  if (!rel) rel = 'index.html';
+  const url = new URL(request.url);
+  const hasTrailingSlash = url.pathname.endsWith('/');
+  const rawRel = (subPath || '').trim();
+  let rel = rawRel || 'index.html';
   if (!isSafePath(rel)) {
-    return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    return notFound('页面不存在');
   }
 
   let candidates = [rel];
@@ -221,6 +224,20 @@ export async function handleServeProject(request, env, slug, subPath) {
     const storagePath = `projects/${site.owner_id}/${slug}/${cand}`;
     const res = await fetch(storageUrl(env, storagePath), { headers: anonHeaders });
     if (!res.ok) continue;
+
+    // 命中目录首页且地址没有尾斜杠时先规范化，相对资源按目录解析
+    const isDirIndex = cand === 'index.html' || cand === 'index.md'
+      || cand.endsWith('/index.html') || cand.endsWith('/index.md');
+    if (isDirIndex && !hasTrailingSlash && !rawRel.includes('.')) {
+      return new Response(null, {
+        status: 301,
+        headers: {
+          'Location': url.pathname + '/' + url.search,
+          'Cache-Control': 'public, max-age=3600'
+        }
+      });
+    }
+
     if (cand === 'index.html' || cand === 'index.md') {
       // 与页面内容无关的计数：放到响应之后，不计入 TTFB
       await runInBackground(request, () => fetch(`${env.SUPABASE_URL}/rest/v1/rpc/increment_visit`, {
@@ -237,20 +254,6 @@ export async function handleServeProject(request, env, slug, subPath) {
     const ext = dot === -1 ? '' : cand.slice(dot + 1).toLowerCase();
     const mime = MIME[ext] || 'text/plain; charset=utf-8';
 
-    if (mime === 'text/html; charset=utf-8') {
-      const baseTag = `<base href="/p/${slug}/">`;
-      const buf = await res.arrayBuffer();
-      const html = new TextDecoder('utf-8').decode(buf);
-      const fixed = /<head>/i.test(html) ? html.replace(/<head>/i, '<head>' + baseTag)
-        : /<html/i.test(html) ? html.replace(/<html(\s[^>]*)?>/i, '<html$1><head>' + baseTag + '</head>')
-        : baseTag + html;
-      return new Response(fixed, {
-        headers: {
-          'Content-Type': mime,
-          'Cache-Control': 'public, max-age=60'
-        }
-      });
-    }
     return new Response(res.body, {
       headers: {
         'Content-Type': mime,
@@ -259,5 +262,5 @@ export async function handleServeProject(request, env, slug, subPath) {
     });
   }
 
-  return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  return notFound('内容未找到');
 }

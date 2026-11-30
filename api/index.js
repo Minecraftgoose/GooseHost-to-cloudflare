@@ -24,7 +24,7 @@ import { handleMySites } from './sites/my-sites.js';
 import { handleGetFile } from './sites/file.js';
 import { handleSiteFiles } from './sites/files.js';
 import { handleGetProjectFile, handlePutProjectFile, handleDeleteProjectFile } from './sites/project-file.js';
-import { handleServeSite } from './sites/serve.js';
+import { handleServeSite, notFound } from './sites/serve.js';
 import { handleServeProject } from './sites/project.js';
 
 import { handleAdminStats } from './admin/stats.js';
@@ -552,9 +552,12 @@ export default {
 
     // === 404 ===
 
-    return new Response('Not Found', {
-      status: 404,
-      headers: { ...corsHeaders, 'Content-Type': 'text/plain' }
-    });
+    if (pathParts[0] === 'api') {
+      return new Response('Not Found', {
+        status: 404,
+        headers: { ...corsHeaders, 'Content-Type': 'text/plain' }
+      });
+    }
+    return notFound('页面不存在');
   })
 };

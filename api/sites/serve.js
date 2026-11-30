@@ -115,12 +115,19 @@ function render404Page(msg) {
         <div class="code">404</div>
         <div class="msg">${escapeHtml(msg)}</div>
         <a href="https://host.goose.cc.cd/" class="back-link">
-            <i class="fas fa-arrow-left"></i> 返回首页
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg> 返回首页
         </a>
     </main>
     <footer class="footer"><a href="https://host.goose.cc.cd/" target="_blank">GooseHost</a></footer>
 </body>
 </html>`;
+}
+
+export function notFound(msg) {
+  return new Response(render404Page(msg || '页面不存在'), {
+    status: 404,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+  });
 }
 
 export async function handleServeSite(request, env, slug) {
@@ -166,12 +173,6 @@ export async function handleServeSite(request, env, slug) {
     body: JSON.stringify({ p_name: actualSlug }),
   }));
 
-  const injectBase = (html, prefix) => {
-    const baseTag = `<base href="${prefix}">`;
-    if (/<head>/i.test(html)) return html.replace(/<head>/i, '<head>' + baseTag);
-    if (/<html/i.test(html)) return html.replace(/<html(\s[^>]*)?>/i, '<html$1><head>' + baseTag + '</head>');
-    return baseTag + html;
-  };
   const content = await storageRes.text();
 
   if (isMdSite) {
@@ -446,7 +447,7 @@ export async function handleServeSite(request, env, slug) {
     });
   }
 
-  return new Response(injectBase(content, `/s/${actualSlug}/`), {
+  return new Response(content, {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'public, max-age=300'
