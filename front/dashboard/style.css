@@ -2236,3 +2236,70 @@
         @media (prefers-reduced-motion: reduce) {
             .gh-me-link { transition: none; }
         }
+
+        /* ===== 鹅币 ===== */
+        .gh-coin-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.75rem 1.25rem;
+            border-top: 1px solid var(--border, rgba(2,255,142,0.12));
+        }
+        .gh-coin-balance { font-size: 0.88rem; color: var(--gh-fg, #eafff5); }
+        .gh-coin-balance i { color: #f5c542; margin-right: 0.35rem; }
+        .gh-checkin-btn { border: 1px solid var(--border-focus, rgba(2,255,142,0.55)); background: transparent; color: var(--accent, #02ff8e); white-space: nowrap; }
+        .gh-checkin-btn:disabled { opacity: 0.45; cursor: default; }
+
+        .gh-sku-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
+        .gh-sku-card {
+            display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem;
+            padding: 1rem; border-radius: 14px; text-align: left;
+            border: 1px solid var(--border, rgba(2,255,142,0.2));
+            background: rgba(2,255,142,0.05); color: var(--gh-fg, #eafff5);
+            font-family: inherit; cursor: pointer; transition: background 0.18s ease, transform 0.18s ease;
+        }
+        .gh-sku-card:hover:not(.gh-sku-off) { background: rgba(2,255,142,0.12); transform: translateY(-2px); }
+        .gh-sku-card > i { font-size: 1.35rem; color: #02ff8e; }
+        .gh-sku-title { font-size: 0.95rem; font-weight: 700; }
+        .gh-sku-sub { font-size: 0.78rem; color: var(--gh-fg-3, rgba(255,255,255,0.45)); }
+        .gh-sku-tag { margin-top: 0.3rem; font-size: 0.74rem; color: #02ff8e; }
+        .gh-sku-off { opacity: 0.42; cursor: default; }
+        .gh-sku-off > i, .gh-sku-off .gh-sku-tag { color: var(--gh-fg-3, rgba(255,255,255,0.45)); }
+
+        .gh-shop-preview {
+            display: flex; flex-direction: column; gap: 0.5rem;
+            padding: 0.9rem; margin-bottom: 0.9rem; border-radius: 12px;
+            background: rgba(0,0,0,0.22); border: 1px solid var(--border, rgba(2,255,142,0.12));
+        }
+        .gh-shop-line { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; color: var(--gh-fg-3, rgba(255,255,255,0.55)); }
+        .gh-shop-line b { color: var(--gh-fg, #eafff5); font-weight: 600; }
+        .gh-shop-muted { font-size: 0.82rem; color: var(--gh-fg-3, rgba(255,255,255,0.45)); padding: 0.6rem 0; }
+
+        .gh-coin-summary { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .gh-coin-stat {
+            flex: 1; min-width: 100px; display: flex; flex-direction: column; gap: 0.2rem;
+            padding: 0.8rem; border-radius: 12px; background: rgba(2,255,142,0.06);
+        }
+        .gh-coin-stat b { font-size: 1.25rem; color: #02ff8e; }
+        .gh-coin-stat span { font-size: 0.75rem; color: var(--gh-fg-3, rgba(255,255,255,0.45)); }
+        .gh-ledger-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+            padding: 0.75rem 0; border-bottom: 1px solid var(--border, rgba(2,255,142,0.12));
+        }
+        .gh-ledger-row:last-child { border-bottom: 0; }
+        .gh-ledger-title { font-size: 0.88rem; color: var(--gh-fg, #eafff5); }
+        .gh-ledger-time { margin-top: 0.2rem; font-size: 0.75rem; color: var(--gh-fg-3, rgba(255,255,255,0.4)); }
+        .gh-ledger-delta { font-size: 1rem; font-weight: 700; color: #02ff8e; white-space: nowrap; }
+        .gh-ledger-delta.minus { color: #ff8a8a; }
+
+        html[data-theme="light"] .gh-coin-balance i { color: #b8860b; }
+        html[data-theme="light"] .gh-sku-card { background: rgba(0,122,66,0.05); }
+        html[data-theme="light"] .gh-shop-preview { background: rgba(0,0,0,0.04); }
+        @media (max-width: 640px) {
+            .gh-sku-grid { grid-template-columns: 1fr; }
+            .gh-coin-row { flex-wrap: wrap; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .gh-sku-card { transition: none; }
+        }
