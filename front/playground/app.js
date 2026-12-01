@@ -129,11 +129,14 @@
 
         bindGlobal();
 
-        // 头像加载失败（404 / 防盗链）→ 退回首字母。
+        // 图片加载失败（404 / 防盗链）：站点预览收起，头像退回首字母。
         // error 事件不冒泡，用捕获阶段监听；全程 DOM API + textContent，不拼接 HTML
         document.addEventListener('error', (e) => {
             const el = e.target;
-            if (!el || el.tagName !== 'IMG' || !el.classList.contains('pg-avatar')) return;
+            if (!el || el.tagName !== 'IMG') return;
+            const previewBox = el.closest && el.closest('.pg-site-preview');
+            if (previewBox) { previewBox.style.display = 'none'; return; }
+            if (!el.classList.contains('pg-avatar')) return;
             const fb = el.getAttribute('data-fb');
             if (fb == null) return;
             const span = document.createElement('span');
@@ -152,7 +155,7 @@
                     localStorage.removeItem('sb_user');
                 }
             }
-            renderNav();
+            syncPublishEntry();
             renderMeCard();
             route();
         })();
@@ -195,14 +198,6 @@
         $('#btnPublishSite').addEventListener('click', () => openPostModal('site'));
         $('#btnNewPost').addEventListener('click', () => openPostModal('text'));
         $('#postSubmitBtn').addEventListener('click', submitPost);
-        $('#profileSubmitBtn').addEventListener('click', submitProfile);
-        $('#pfAvatar').addEventListener('input', (e) => {
-            const img = $('#pfAvatarPreview');
-            // 统一走 safeImgUrl：非 http(s) 一律拒绝，赋给 src 的永远是归一化后的绝对地址
-            const src = safeImgUrl(e.target.value);
-            if (src) { img.src = src; img.style.display = 'inline-block'; $('#pfAvatarFallback').style.display = 'none'; }
-            else { img.removeAttribute('src'); img.style.display = 'none'; $('#pfAvatarFallback').style.display = 'inline-flex'; }
-        });
         // 弹窗点遮罩关闭
         document.querySelectorAll('.pg-modal').forEach(m => {
             m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('open'); });
@@ -213,27 +208,9 @@
         window.addEventListener('hashchange', route);
     }
 
-    // ------------------------------------------------------------------ 导航 / 侧边
-    function renderNav() {
-        const box = $('#navRight');
-        if (token && me) {
-            box.innerHTML = `
-                <a href="#/u/${esc(me.id)}" class="pg-btn ghost sm" title="我的主页">
-                    ${avatarHtml(me, 'sm')} <span>${esc(me.nickname || '我')}</span>
-                </a>
-                <a href="/dashboard" class="pg-btn outline sm"><i class="fas fa-gauge"></i> 控制台</a>`;
-            $('#actionCard').style.display = 'block';
-        } else if (token) {
-            box.innerHTML = `<a href="/dashboard" class="pg-btn outline sm"><i class="fas fa-gauge"></i> 控制台</a>`;
-        } else {
-            box.innerHTML = `
-                <a href="/login/" class="pg-btn ghost sm">登录</a>
-                <a href="/register/" class="pg-btn primary sm">注册</a>`;
-            $('#actionCard').style.display = 'none';
-        }
-        // 头像按钮补齐间距
-        const a = box.querySelector('.pg-btn.ghost.sm');
-        if (a) a.style.gap = '8px';
+    // ------------------------------------------------------------------ 侧边
+    function syncPublishEntry() {
+        $('#actionCard').style.display = (token && me) ? 'flex' : 'none';
     }
 
     function renderMeCard() {
@@ -258,10 +235,7 @@
                 <div class="pg-me-stat" data-go="posts"><div class="n">${me.post_count || 0}</div><div class="l">帖子</div></div>
                 <div class="pg-me-stat" data-go="following"><div class="n">${me.following_count || 0}</div><div class="l">关注</div></div>
                 <div class="pg-me-stat" data-go="followers"><div class="n">${me.follower_count || 0}</div><div class="l">粉丝</div></div>
-            </div>
-            <button class="pg-btn ghost block sm" style="margin-top:12px;" id="btnEditProfile">
-                <i class="fas fa-pen"></i> 编辑资料
-            </button>`;
+            </div>`;
         box.querySelectorAll('.pg-me-stat').forEach(el => {
             el.addEventListener('click', () => {
                 const go = el.dataset.go;
@@ -269,8 +243,6 @@
                 else openFollowList(me.id, go === 'following' ? 'following' : 'followers');
             });
         });
-        const btn = $('#btnEditProfile');
-        if (btn) btn.addEventListener('click', openProfileModal);
     }
 
     // ------------------------------------------------------------------ 路由
@@ -387,12 +359,12 @@
         let siteBox = '';
         if (isSite) {
             const previewSrc = safeImgUrl(p.preview_url);
-            const preview = p.preview_url
-                ? `<img src="${esc(previewSrc)}" alt="站点预览" loading="lazy">`
-                : '<span><i class="fas fa-image"></i><br>预览图位<br>（待接入）</span>';
+            const previewBox = previewSrc
+                ? `<div class="pg-site-preview"><img src="${esc(previewSrc)}" alt="站点预览" loading="lazy"></div>`
+                : '';
             siteBox = `
                 <div class="pg-site-box">
-                    <div class="pg-site-preview">${preview}</div>
+                    ${previewBox}
                     <div class="pg-site-meta">
                         <div class="pg-site-url"><i class="fas fa-link"></i> ${esc(p.site_url || ('/s/' + (p.site_slug || '')))}</div>
                         <a class="pg-site-visit" href="${esc(safeLinkUrl(p.site_url || ('/s/' + (p.site_slug || ''))))}" target="_blank" rel="noopener noreferrer">
@@ -502,9 +474,9 @@
         const p = r.data.post;
         const isSite = p.kind === 'site';
         const previewSrc = safeImgUrl(p.preview_url);
-        const preview = p.preview_url
-            ? `<img src="${esc(previewSrc)}" alt="站点预览">`
-            : '<span><i class="fas fa-image"></i><br>预览图位<br>（等首屏抓取服务接入）</span>';
+        const previewBox = previewSrc
+            ? `<div class="pg-site-preview"><img src="${esc(previewSrc)}" alt="站点预览"></div>`
+            : '';
 
         box.innerHTML = `
             <div class="pg-detail">
@@ -526,7 +498,7 @@
 
                 ${isSite ? `
                 <div class="pg-site-box" style="margin-top:0;margin-bottom:14px;">
-                    <div class="pg-site-preview">${preview}</div>
+                    ${previewBox}
                     <div class="pg-site-meta">
                         <div class="pg-site-url"><i class="fas fa-link"></i> ${esc(p.site_url || '')}</div>
                         <a class="pg-site-visit" href="${esc(safeLinkUrl(p.site_url || ''))}" target="_blank" rel="noopener noreferrer">
@@ -814,14 +786,12 @@
                             <div class="pg-profile-stat" data-open="followers"><div class="n">${profile.follower_count || 0}</div><div class="l">粉丝</div></div>
                         </div>
                     </div>
-                    <div class="pg-profile-actions">
-                        ${isMe
-                            ? '<button class="pg-btn outline sm" id="editBtn2"><i class="fas fa-pen"></i> 编辑资料</button>'
-                            : (token ? `<button class="pg-btn sm ${pr.data.is_following ? 'following' : 'primary'}"
-                                    data-following="${pr.data.is_following ? '1' : '0'}" id="userFollowBtn">
-                                    ${pr.data.is_following ? '<i class="fas fa-check"></i> 已关注' : '<i class="fas fa-plus"></i> 关注'}
-                                </button>` : '<a href="/login/" class="pg-btn primary sm">登录关注</a>')}
-                    </div>
+                    ${!isMe ? `<div class="pg-profile-actions">
+                        ${token ? `<button class="pg-btn sm ${pr.data.is_following ? 'following' : 'primary'}"
+                                data-following="${pr.data.is_following ? '1' : '0'}" id="userFollowBtn">
+                                ${pr.data.is_following ? '<i class="fas fa-check"></i> 已关注' : '<i class="fas fa-plus"></i> 关注'}
+                            </button>` : '<a href="/login/" class="pg-btn primary sm">登录关注</a>'}
+                    </div>` : ''}
                 </div>
                 <div style="margin-top:22px;">
                     <div class="pg-comments-title"><i class="fas fa-feather"></i> TA 的发布 <span id="uPostCount"></span></div>
@@ -830,8 +800,6 @@
             </div>`;
 
         $('#userBack').addEventListener('click', () => { location.hash = '#/'; });
-        const eb = $('#editBtn2');
-        if (eb) eb.addEventListener('click', openProfileModal);
         const fb = $('#userFollowBtn');
         if (fb) fb.addEventListener('click', (e) => toggleFollow(id, e.currentTarget));
         box.querySelectorAll('.pg-profile-stat').forEach(el => {
@@ -885,38 +853,6 @@
     // ------------------------------------------------------------------ 弹窗
     function closeModal(id) { $('#' + id).classList.remove('open'); }
     window.closeModal = closeModal;
-
-    function openProfileModal() {
-        if (!me) { requireLogin(); return; }
-        $('#pfNickname').value = me.nickname || '';
-        $('#pfAvatar').value = me.avatar_url || '';
-        $('#pfBio').value = me.bio || '';
-        const img = $('#pfAvatarPreview');
-        const avatarSrc = safeImgUrl(me.avatar_url);
-        if (avatarSrc) { img.src = avatarSrc; img.style.display = 'inline-block'; $('#pfAvatarFallback').style.display = 'none'; }
-        else { img.style.display = 'none'; $('#pfAvatarFallback').style.display = 'inline-flex'; }
-        $('#profileModal').classList.add('open');
-    }
-
-    async function submitProfile() {
-        const nickname = $('#pfNickname').value.trim();
-        const avatar_url = $('#pfAvatar').value.trim();
-        const bio = $('#pfBio').value.trim();
-
-        if (!nickname) { toast('昵称不能为空'); return; }
-        if (avatar_url && !/^https?:\/\/\S+$/i.test(avatar_url)) { toast('头像需要是 http(s) 链接'); return; }
-
-        const btn = $('#profileSubmitBtn');
-        btn.disabled = true;
-        const r = await api('/api/me', { method: 'PUT', body: { nickname, avatar_url, bio } });
-        btn.disabled = false;
-        if (!r.ok) { toast((r.data && r.data.error) || '保存失败'); return; }
-        me = r.data.profile;
-        renderNav(); renderMeCard();
-        closeModal('profileModal');
-        toast('资料已更新');
-        if (state.view === 'user' && state.userId === me.id) renderUser(me.id);
-    }
 
     let postModalKind = 'text';
     let pickedSite = null;
