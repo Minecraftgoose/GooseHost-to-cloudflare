@@ -285,9 +285,10 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 
 - **Slug 规则**：长度 1~64，仅允许 `a-zA-Z0-9_-.~`（**不支持中文**）。
 - **内容大小限制**：一律按 **UTF-8 字节**计算，由服务端按该站点当前额度判定，请求体中的额度字段无效。
-  - 未扩容默认：HTML / Markdown 单文件 ≤ **500 KB**；多文件站点单文件 ≤ **200 KB**，总解压后 ≤ **2 MB**，文件数 ≤ **30**。
+  - 未扩容默认：HTML / Markdown 站点总容量 ≤ **500 KB**；多文件项目站总解压后 ≤ **2048 KB**、最多 **30 个文件**，**不限制单个文件大小**。
+  - 文件数 30 是平台上限，不随扩容变化，也不能单独购买。
   - 购买「站点扩容」后额度随站点记录生效，网页端、CLI、开放 API 调用同一个后端判定。
-  - 额度可用 `GET /api/coins/quota/:slug` 查询（需登录会话），返回 `quota` 与 `config`。
+  - 额度可用 `GET /api/coins/quota/:slug` 查询（需登录会话），返回 `quota`、`pricing` 与 `maxCoins`。
 
 ---
 
@@ -334,7 +335,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 - 必须包含 `index.html` 或 `index.md`。
 - 允许的扩展名（白名单）：`html, htm, css, js, mjs, cjs, md, markdown, json, txt, text, svg, xml, yml, yaml, toml, ini, conf, cfg, csv, ts, tsx, jsx, py, c, cpp, cc, h, hpp, java, go, rs, sh, bash, zsh, vue, svelte, wasm`
 - 禁止绝对路径、`..` 穿越、反斜杠。
-- Base64 编码后长度按站点总量额度换算，未扩容时约 **3 MB**。
+- Base64 编码后长度按站点总量额度换算，未扩容时约 **3 MB**；项目站不校验单个文件大小。
 
 **访问 URL**：`/p/<slug>`（子路径自动支持，如 `/p/<slug>/sub/page.html`）
 
@@ -561,13 +562,14 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 | `GET /api/coins/skus` | 商品列表，`enabled=false` 的卡片尚未上架 |
 | `GET /api/coins` | 余额、连签天数、今日是否已签、最近 20 条流水 |
 | `POST /api/coins/checkin` | 每日签到发币，同日重复返回 `already: true` |
-| `GET /api/coins/quota/:slug` | 站点当前额度、可追加 MB 上限、价格配置 |
-| `POST /api/coins/purchase` | 购买扩容，body 为 `{ "sku":"site_quota", "site":"x", "add_mb":3 }` |
+| `GET /api/coins/quota/:slug` | 站点当前额度、还能花几币、当前定价 |
+| `POST /api/coins/purchase` | 购买扩容，body 为 `{ "sku":"site_quota", "site":"x", "coins":3 }` |
 
 签到第 1 天 5 鹅币，连签每天 +1、封顶 10，断签重置；日界按 Asia/Shanghai。
-扩容按「**再加几 MB**」计价，1 鹅币 = 1 MB，可叠加，项目站总量封顶 20 MB / 200 文件、单文件封顶 2 MB；单文件站同样参与购买，只放宽单文件上限。
+定价由后台调整，默认 **1 鹅币 = 100 KB**，只接受正整数。购买时填的是「花几鹅币」，实际增加的容量 = 币数 × 每币 KB 数；后台调价后商店输入框粒度自动跟着变。
 
-`add_mb` 超出剩余空间时按实际可用量收费，服务端函数内重算价格，不信任客户端传值。
+项目站总量封顶 **20480 KB**、固定 30 个文件、单文件不限制大小；单文件站封顶 **2048 KB**，同样参与购买。
+`coins` 超出剩余空间时按实际可买的整币数收费，服务端函数内重算，不信任客户端传值。
 购买后的额度写入站点记录，`/api/create`、`/api/update`、`/api/proj-file` 与 zip 上传全部读取它；CLI 调用无需额外参数。
 
 ---

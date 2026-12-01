@@ -28,6 +28,8 @@ export async function adminUserDetailCore(supabase, env, uid) {
   if (!user?.uid) throw new Error('用户不存在');
 
   const rows = await fetchOwnerSites(supabase, uid);
+  const { data: coinAcc } = await supabase
+    .from('gh_coin_account').select('balance').eq('user_id', uid).maybeSingle();
   const owners = new Map([[uid, user]]);
   const sites = rows.map(r => siteView(r, owners, env));
 
@@ -44,6 +46,7 @@ export async function adminUserDetailCore(supabase, env, uid) {
   return {
     user,
     sites,
+    coinBalance: coinAcc?.balance ?? 0,
     summary: { siteCount: sites.length, byType, totalVisits, lastCreatedAt },
   };
 }

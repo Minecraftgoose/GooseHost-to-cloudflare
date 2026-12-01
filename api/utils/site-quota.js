@@ -1,22 +1,19 @@
 // ===== 站点额度 =====
 // 额度只从 gh_site 读取，请求体里的任何额度字段都不参与判定。
 
-const MB = 1024 * 1024;
 const KB = 1024;
 
-export const QUOTA_COLUMNS = 'owner_id, type, name, created_at, updated_at, visit_count, quota_total_mb, quota_max_files, quota_max_file_kb, quota_purchased_at';
+export const QUOTA_COLUMNS = 'owner_id, type, name, created_at, updated_at, visit_count, quota_total_kb, quota_purchased_at';
+
+export const MAX_PROJECT_FILES = 30;
 
 export const QUOTA_DEFAULTS = Object.freeze({
-  baseTotalMb: 2,
-  baseMaxFiles: 30,
-  baseFileKbProject: 200,
-  baseFileKbSingle: 500,
-  capTotalMb: 20,
-  capMaxFiles: 200,
-  capMaxFileKb: 2048,
-  filesPerMb: 10,
-  unitPrice: 1,
-  maxAddMb: 18,
+  baseProjectKb: 2048,
+  baseSingleKb: 500,
+  capProjectKb: 20480,
+  capSingleKb: 2048,
+  kbPerCoin: 100,
+  maxCoins: 1000,
 });
 
 function intOr(v, fallback) {
@@ -27,18 +24,15 @@ function intOr(v, fallback) {
 export function quotaFor(site) {
   const isProject = site?.type === 'project';
   const d = QUOTA_DEFAULTS;
-  const totalMb = Math.min(d.capTotalMb, intOr(site?.quota_total_mb, d.baseTotalMb));
-  const maxFiles = Math.min(d.capMaxFiles, intOr(site?.quota_max_files, d.baseMaxFiles));
-  const baseFileKb = isProject ? d.baseFileKbProject : d.baseFileKbSingle;
-  const maxFileKb = Math.min(d.capMaxFileKb, intOr(site?.quota_max_file_kb, baseFileKb));
-  const maxFileBytes = maxFileKb * KB;
+  const base = isProject ? d.baseProjectKb : d.baseSingleKb;
+  const capKb = isProject ? d.capProjectKb : d.capSingleKb;
+  const totalKb = Math.min(capKb, intOr(site?.quota_total_kb, base));
   return {
     isProject,
-    totalMb,
-    maxFiles,
-    maxFileKb,
-    maxFileBytes,
-    totalBytes: isProject ? totalMb * MB : maxFileBytes,
+    totalKb,
+    totalBytes: totalKb * KB,
+    capKb,
+    maxFiles: MAX_PROJECT_FILES,
     purchased: !!site?.quota_purchased_at,
   };
 }
@@ -48,25 +42,34 @@ export function utf8Bytes(text) {
 }
 
 export function zipB64Limit(quota) {
-  const raw = Math.ceil(quota.totalBytes * 4 / 3 * 1.1);
-  return Math.min(raw, 40 * MB);
+  return Math.min(Math.ceil(quota.totalBytes * 4 / 3 * 1.1), 40 * 1024 * 1024);
 }
 
-export function remainingAddMb(site, quota) {
+export function pricingFrom(skuConfig) {
+  const c = skuConfig || {};
   const d = QUOTA_DEFAULTS;
-  const room = quota.isProject
-    ? d.capTotalMb - quota.totalMb
-    : Math.ceil((d.capMaxFileKb - quota.maxFileKb) / 1024);
-  return Math.max(0, Math.min(d.maxAddMb, room));
+  return {
+    kbPerCoin: intOr(c.kb_per_coin, d.kbPerCoin),
+    capProjectKb: intOr(c.cap_project_kb, d.capProjectKb),
+    capSingleKb: intOr(c.cap_single_kb, d.capSingleKb),
+    maxCoins: intOr(c.max_coins, d.maxCoins),
+  };
 }
 
-export function previewQuota(site, quota, addMb) {
-  const d = QUOTA_DEFAULTS;
-  const eff = Math.max(0, Math.min(Number(addMb) || 0, remainingAddMb(site, quota)));
-  const totalMb = quota.isProject ? Math.min(d.capTotalMb, quota.totalMb + eff) : quota.totalMb;
-  const maxFiles = quota.isProject
-    ? Math.min(d.capMaxFiles, d.baseMaxFiles + (totalMb - d.baseTotalMb) * d.filesPerMb)
-    : quota.maxFiles;
-  const maxFileKb = Math.min(d.capMaxFileKb, quota.maxFileKb + eff * 1024);
-  return { effectiveAddMb: eff, price: eff * d.unitPrice, totalMb, maxFiles, maxFileKb };
+export function remainingCoins(quota, pricing) {
+  const room = Math.max(0, quota.capKb - quota.totalKb);
+  return Math.max(0, Math.min(pricing.maxCoins, Math.ceil(room / pricing.kbPerCoin)));
+}
+
+export function previewQuota(quota, coins, pricing) {
+  const max = remainingCoins(quota, pricing);
+  const eff = Math.max(0, Math.min(Number(coins) || 0, max));
+  const totalKb = Math.min(quota.capKb, quota.totalKb + eff * pricing.kbPerCoin);
+  return {
+    effectiveCoins: eff,
+    price: eff,
+    gainKb: totalKb - quota.totalKb,
+    totalKb,
+    kbPerCoin: pricing.kbPerCoin,
+  };
 }

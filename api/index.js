@@ -78,7 +78,7 @@ import {
 import {
   handleCoinSkus, handleCoinAccount, handleCoinCheckin,
   handleCoinQuota, handleCoinPurchase,
-  handleAdminCoins, handleAdminCoinAdjust
+  handleAdminCoins, handleAdminCoinAdjust, handleAdminCoinConfig
 } from './coins.js';
 
 function makeHandler(inner) {
@@ -353,6 +353,11 @@ export default {
     // POST /api/admin/coins/adjust - 调账
     if (url.pathname === '/api/admin/coins/adjust' && method === 'POST') {
       return await handleAdminCoinAdjust(request, env, corsHeaders);
+    }
+
+    // POST /api/admin/coins/config - 调整每币额度
+    if (url.pathname === '/api/admin/coins/config' && method === 'POST') {
+      return await handleAdminCoinConfig(request, env, corsHeaders);
     }
     // 只读管理员的统一闸门已在上方「需要认证的路由」之前执行，此处无需重复判断。
 
