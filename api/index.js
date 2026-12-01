@@ -76,7 +76,7 @@ import {
 
 // ===== Workers Entry =====
 import {
-  handleCoinSkus, handleCoinAccount, handleCoinCheckin,
+  handleCoinSkus, handleCoinAccount, handleCoinCreateOptions, handleCoinCheckin,
   handleCoinQuota, handleCoinPurchase,
   handleAdminCoins, handleAdminCoinAdjust, handleAdminCoinConfig
 } from './coins.js';
@@ -189,6 +189,11 @@ export default {
     // GET /api/coins - 余额与流水
     if (url.pathname === '/api/coins' && method === 'GET') {
       return await handleCoinAccount(request, env, corsHeaders);
+    }
+
+    // GET /api/coins/create-options - 创建页扩容选项
+    if (url.pathname === '/api/coins/create-options' && method === 'GET') {
+      return await handleCoinCreateOptions(request, env, corsHeaders);
     }
 
     // POST /api/coins/checkin - 每日签到

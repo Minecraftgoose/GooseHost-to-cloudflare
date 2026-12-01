@@ -61,7 +61,7 @@
     <!-- 全部用根绝对路径：本页会被 200 rewrite 到 /dashboard/deploy、/dashboard/mysite/xxx 等
          不同深度的 URL，相对路径会随地址栏变化而解析错。带 ?v= 的资源在 _headers 里长缓存，
          改内容时把版本号 +1 即可让浏览器拿新文件。 -->
-    <link rel="stylesheet" href="/dashboard/style.css?v=20261202">
+    <link rel="stylesheet" href="/dashboard/style.css?v=20261202e">
     <link rel="stylesheet" href="/dashboard/copilot.css?v=20261125">
     <link rel="stylesheet" href="/theme.css?v=20261125">
 </head>
@@ -251,6 +251,27 @@
                                 <span class="type-name">多文件网站 <span class="beta-tag">BETA</span></span>
                                 <span class="type-desc">上传 zip 压缩包</span>
                             </label>
+                            </div>
+                        </div>
+                        <!-- 扩容 -->
+                        <div class="form-group gh-create-quota" id="deployQuotaBox">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem;">
+                                <span style="color:var(--gh-fg); font-size:0.85rem; font-weight:600;">扩容</span>
+                                <label class="toggle" style="flex-shrink:0;">
+                                    <input type="checkbox" id="deployBuyQuota" onchange="toggleDeployQuota()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <div id="deployQuotaFields" style="display:none; margin-top:0.8rem; border-top:1px solid rgba(2,255,142,0.12); padding-top:0.8rem;">
+                                <div class="gh-create-quota-head">
+                                    <span>🪙 <b id="deployCoinBalance">--</b> 鹅币可用</span>
+                                </div>
+                                <div class="gh-create-quota-row">
+                                    <span>目标档位</span>
+                                    <input type="number" id="deployBuyCoins" min="1" step="1" value="1" disabled oninput="renderDeployQuotaPreview()" aria-label="目标鹅币档位">
+                                    <span>鹅币</span>
+                                </div>
+                                <div class="gh-create-quota-preview" id="deployQuotaPreview">额度信息加载中…</div>
                             </div>
                         </div>
                         <!-- macOS 开发者计划 -->
@@ -720,7 +741,7 @@
 
     <script type="module" src="/squircle.js?v=20261125"></script>
     <script src="/auth-session.js?v=20261125"></script>
-    <script src="/dashboard/app.js?v=20261202"></script>
+    <script src="/dashboard/app.js?v=20261202e"></script>
     <!-- showcase.js 是加图时唯一要动的文件，故意不带版本号：
          _headers 对它用 must-revalidate，改完刷新就生效，不用同步改 index.html。 -->
     <script src="/dashboard/showcase.js"></script>
