@@ -2276,6 +2276,27 @@
         .gh-shop-line b { color: var(--gh-fg, #eafff5); font-weight: 600; }
         .gh-shop-muted { font-size: 0.82rem; color: var(--gh-fg-3, rgba(255,255,255,0.45)); padding: 0.6rem 0; }
 
+        .gh-create-quota {
+            margin-top: 1rem; padding: 0.85rem 1rem; border-radius: 12px;
+            background: rgba(2,255,142,0.05); border: 1px solid rgba(2,255,142,0.15);
+        }
+        .gh-create-quota-head { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; font-size: 0.82rem; color: var(--gh-fg-2, rgba(255,255,255,0.65)); }
+        .gh-create-quota-head b { color: #02ff8e; }
+        .gh-create-quota-row { display: flex; align-items: center; gap: 0.55rem; margin-top: 0.75rem; font-size: 0.82rem; color: var(--gh-fg-3, rgba(255,255,255,0.55)); }
+        .gh-create-quota-row input[type="number"] {
+            width: 5.4rem; padding: 0.35rem 0.5rem; border-radius: 8px;
+            background: rgba(0,0,0,0.28); border: 1px solid rgba(2,255,142,0.22);
+            color: var(--gh-fg, #eafff5); font: inherit; outline: none;
+        }
+        .gh-create-quota-row input[type="number"]:disabled { opacity: 0.45; cursor: not-allowed; }
+        .gh-create-quota-preview {
+            margin-top: 0.75rem; padding: 0.65rem 0.75rem; border-radius: 10px;
+            background: rgba(0,0,0,0.2); font-size: 0.8rem;
+            color: var(--gh-fg-2, rgba(255,255,255,0.7));
+        }
+        .gh-create-quota-line { display: flex; justify-content: space-between; gap: 1rem; padding: 0.12rem 0; }
+        .gh-create-quota-line b { color: var(--gh-fg, #eafff5); font-weight: 600; }
+
         .gh-coin-summary { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
         .gh-coin-stat {
             flex: 1; min-width: 100px; display: flex; flex-direction: column; gap: 0.2rem;

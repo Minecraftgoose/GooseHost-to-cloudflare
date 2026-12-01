@@ -296,7 +296,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 
 **端点**：`POST /api/create`
 
-根据请求体字段决定类型：
+根据请求体字段决定类型。创建时可附带 `"buyCoins": 3`，表示按默认额度购买到「3 币档位」，服务端会按后台定价补足差额并把额度写入站点记录；`buyCoins` 为 0 或不传时不花币。该字段只接受登录会话，API 密钥调用带 `buyCoins` 会返回 `403`；价格、封顶与余额校验都在服务端完成，请求体中的额度字段无效。若购买后文件上传失败，额度保留在同名站点记录上，重试同名提交不会重复扣币。
 
 #### 2.2.1 HTML 站点
 
@@ -347,9 +347,13 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
   "name": "my-blog",
   "type": "html",      // 或 "md" / "project"
   "overwritten": false,
-  "url": "https://page.goose.cc.cd/s/my-blog"
+  "url": "https://page.goose.cc.cd/s/my-blog",
+  "quotaTotalKb": 500,
+  "purchase": null
 }
 ```
+
+若本次创建花币扩容，`purchase` 会返回数据库函数的扣币结果（含 `spent`、`balance` 等），`quotaTotalKb` 为购买后的服务端额度。
 
 **同名覆盖**：若 slug 已存在且属于当前账号、类型一致，`POST /api/create` 会覆盖原内容并保留访问量与额度，`overwritten` 为 `true`；属于他人或类型不一致仍返回 `409`。
 
@@ -561,6 +565,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 |------|------|
 | `GET /api/coins/skus` | 商品列表，`enabled=false` 的卡片尚未上架 |
 | `GET /api/coins` | 余额、连签天数、今日是否已签、最近 20 条流水 |
+| `GET /api/coins/create-options` | 创建页用的余额、当前定价、单文件站与项目站默认额度 |
 | `POST /api/coins/checkin` | 每日签到发币，同日重复返回 `already: true` |
 | `GET /api/coins/quota/:slug` | 站点当前额度、还能花几币、当前定价 |
 | `POST /api/coins/purchase` | 购买扩容，body 为 `{ "sku":"site_quota", "site":"x", "coins":3 }` |

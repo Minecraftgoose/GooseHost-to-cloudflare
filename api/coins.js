@@ -13,7 +13,7 @@ function todayCN() {
   }).format(new Date());
 }
 
-async function callCoinRpc(env, fn, args) {
+export async function callCoinRpc(env, fn, args) {
   const base = String(env?.SUPABASE_URL || '').replace(/\/$/, '');
   const key = env?.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!base || !key) throw new Error('缺少 Supabase 配置');
@@ -42,7 +42,7 @@ async function sessionUid(request, env, corsHeaders) {
   return { uid };
 }
 
-async function loadPricing(supabase) {
+export async function loadPricing(supabase) {
   const { data, error } = await supabase
     .from('gh_coin_sku').select('config').eq('code', 'site_quota').maybeSingle();
   if (error) throw error;
@@ -84,6 +84,30 @@ export async function handleCoinAccount(request, env, corsHeaders) {
       checkedInToday: acc?.last_checkin === todayCN(),
       today: todayCN(),
       ledger: rows || [],
+    }, 200, corsHeaders);
+  } catch (e) {
+    return jsonResp({ error: e.message }, 500, corsHeaders);
+  }
+}
+
+export async function handleCoinCreateOptions(request, env, corsHeaders) {
+  const auth = await sessionUid(request, env, corsHeaders);
+  if (auth.err) return auth.err;
+  try {
+    const supabase = makeSupabase(env);
+    const pricing = await loadPricing(supabase);
+    const { data: acc } = await supabase
+      .from('gh_coin_account').select('balance').eq('user_id', auth.uid).maybeSingle();
+    const single = quotaFor({ type: 'html' });
+    const project = quotaFor({ type: 'project' });
+    return jsonResp({
+      balance: acc?.balance ?? 0,
+      pricing,
+      quotas: { single, project },
+      preview: {
+        single: previewQuota(single, 1, pricing),
+        project: previewQuota(project, 1, pricing)
+      }
     }, 200, corsHeaders);
   } catch (e) {
     return jsonResp({ error: e.message }, 500, corsHeaders);

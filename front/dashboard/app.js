@@ -89,7 +89,7 @@
             if (page === 'me' || page === 'shop' || page === 'coins') loadCoinSummary();
             if (page === 'shop') loadShop();
             if (page === 'coins') loadCoinLedger();
-            if (page === 'deploy') updateEditorVisibility();
+            if (page === 'deploy') { updateEditorVisibility(); loadDeployCoinOptions(); loadDeployQuotaForSlug(document.getElementById('deploy-slug').value.trim()); }
 
             const tabKey = updateTabbar(page);
             animatePageIn(target, tabKey);
@@ -580,6 +580,8 @@
             set('meCoinBalance', coinNum(d.balance));
             set('meCoinStreak', coinNum(d.streak));
             set('shopBalance', coinNum(d.balance));
+            set('deployCoinBalance', coinNum(d.balance));
+            if (window.__deployCoinOptions) window.__deployCoinOptions.balance = coinNum(d.balance);
             const btn = document.getElementById('meCheckinBtn');
             if (btn) {
                 btn.disabled = !!d.checkedInToday;
@@ -614,6 +616,89 @@
 
         function fmtKb(kb) {
             return kb >= 1024 ? (kb / 1024).toFixed(kb % 1024 ? 1 : 0) + 'MB' : kb + 'KB';
+        }
+
+        function deploySelectedType() {
+            const el = document.querySelector('input[name="siteType"]:checked');
+            return el ? el.value : 'html';
+        }
+
+        function deployBaseQuota() {
+            const opt = window.__deployCoinOptions;
+            if (!opt) return null;
+            return deploySelectedType() === 'project' ? opt.quotas.project : opt.quotas.single;
+        }
+
+        function deployCurrentQuota(baseQuota) {
+            const ex = window.__deployExistingQuota;
+            const project = deploySelectedType() === 'project';
+            const exProject = ex && ex.type === 'project';
+            return ex && exProject === project ? ex.quota : baseQuota;
+        }
+
+        function toggleDeployQuota() {
+            const on = document.getElementById('deployBuyQuota');
+            const fields = document.getElementById('deployQuotaFields');
+            const input = document.getElementById('deployBuyCoins');
+            const active = !!(on && on.checked);
+            if (fields) fields.style.display = active ? 'block' : 'none';
+            if (input) input.disabled = !active;
+            renderDeployQuotaPreview();
+        }
+
+        function renderDeployQuotaPreview() {
+            const box = document.getElementById('deployQuotaPreview');
+            if (!box) return;
+            const opt = window.__deployCoinOptions;
+            const base = deployBaseQuota();
+            if (!opt || !base) {
+                box.textContent = '额度信息加载中…';
+                return;
+            }
+            const current = deployCurrentQuota(base);
+            const on = document.getElementById('deployBuyQuota');
+            const input = document.getElementById('deployBuyCoins');
+            const active = !!(on && on.checked);
+            const coins = active ? (Number(input && input.value) || 0) : 0;
+            const p = shopPreview(base, opt.pricing, coins);
+            const targetKb = Math.min(base.capKb, Math.max(current.totalKb, p.totalKb));
+            const gainKb = Math.max(0, targetKb - current.totalKb);
+            const price = Math.max(0, Math.ceil(gainKb / opt.pricing.kbPerCoin));
+            if (input) input.max = Math.max(1, Math.min(opt.pricing.maxCoins, Math.ceil((base.capKb - current.totalKb) / opt.pricing.kbPerCoin)));
+            if (!active) {
+                box.innerHTML = `<div class="gh-create-quota-line"><span>当前额度</span><b>${fmtKb(current.totalKb)}</b></div>`
+                    + `<div class="gh-create-quota-line"><span>额度上限</span><b>${fmtKb(base.capKb)}</b></div>`
+                    + `<div class="gh-shop-muted">不花鹅币。内容最终由服务端按站点额度判定。</div>`;
+                return;
+            }
+            box.innerHTML = `<div class="gh-create-quota-line"><span>每 1 鹅币</span><b>+${opt.pricing.kbPerCoin} KB</b></div>`
+                + `<div class="gh-create-quota-line"><span>本次生效</span><b>${price} 鹅币 · +${gainKb} KB</b></div>`
+                + `<div class="gh-create-quota-line"><span>花费</span><b>${price} 鹅币</b></div>`
+                + `<div class="gh-create-quota-line"><span>站点总额度</span><b>${fmtKb(current.totalKb)} → ${fmtKb(targetKb)}</b></div>`
+                + `<div class="gh-create-quota-line"><span>额度上限</span><b>${fmtKb(base.capKb)}</b></div>`;
+        }
+
+        async function loadDeployQuotaForSlug(slug) {
+            window.__deployExistingQuota = null;
+            if (!slug) { renderDeployQuotaPreview(); return; }
+            try {
+                const r = await coinApi('/api/coins/quota/' + encodeURIComponent(slug));
+                if (r.ok) window.__deployExistingQuota = r.data;
+            } catch { }
+            renderDeployQuotaPreview();
+        }
+
+        async function loadDeployCoinOptions() {
+            const r = await coinApi('/api/coins/create-options');
+            if (!r.ok) {
+                const box = document.getElementById('deployQuotaPreview');
+                if (box) box.textContent = '鹅币额度信息载入失败';
+                return;
+            }
+            window.__deployCoinOptions = r.data;
+            const balance = document.getElementById('deployCoinBalance');
+            if (balance) balance.textContent = coinNum(r.data.balance);
+            renderDeployQuotaPreview();
         }
 
         function renderShopPreview() {
@@ -995,6 +1080,7 @@
 
             const step3 = document.getElementById('ds-3');
             if (step3 && typeof deployStep !== 'undefined' && deployStep === 3) step3.classList.add('active');
+            renderDeployQuotaPreview();
         }
 
         let deployStep = 1;
@@ -1006,6 +1092,7 @@
                 const slug = document.getElementById('deploy-slug').value.trim();
                 if (!slug) { showToast('请输入网站名称', 'error'); return; }
                 if (!/^[\u4e00-\u9fa5a-zA-Z0-9_\-.~]{1,64}$/.test(slug)) { showToast('名称格式不正确', 'error'); return; }
+                loadDeployQuotaForSlug(slug);
             }
 
             const cur = document.getElementById('deploy-panel-' + deployStep);
@@ -1078,7 +1165,14 @@
             const slug = document.getElementById('deploy-slug').value.trim();
             const siteType = document.querySelector('input[name="siteType"]:checked').value;
             const btn = document.getElementById('deployBtn');
+            const buyEnabled = document.getElementById('deployBuyQuota');
+            const buyInput = document.getElementById('deployBuyCoins');
+            let buyCoins = buyEnabled && buyEnabled.checked ? Number(buyInput && buyInput.value) : 0;
             let html, md, zipB64;
+
+            if (buyCoins && (!Number.isInteger(buyCoins) || buyCoins < 1)) {
+                showToast('扩容鹅币数须为正整数', 'error'); return;
+            }
 
             if (siteType === 'md') {
                 md = document.getElementById('deploy-md').value;
@@ -1137,7 +1231,7 @@
             }
 
             try {
-                const body = { slug };
+                const body = { slug, buyCoins };
                 if (siteType === 'md') {
                     body.md = md;
                 } else if (siteType === 'project') {
@@ -1167,7 +1261,15 @@
                         document.getElementById('deploy-html').value = '';
                         setFileStatus('htmlFileName', '');
                     }
-                    showToast('部署成功!');
+                    showToast(data.purchase && data.purchase.spent
+                        ? `部署成功，花费 ${data.purchase.spent} 鹅币`
+                        : '部署成功!');
+                    if (buyEnabled) buyEnabled.checked = false;
+                    if (buyInput) buyInput.value = '1';
+                    window.__deployExistingQuota = null;
+                    toggleDeployQuota();
+                    loadDeployCoinOptions();
+                    loadCoinSummary();
                     if (document.getElementById('macosSubmit') && document.getElementById('macosSubmit').checked) {
                         submitToMacos(slug);
                     }

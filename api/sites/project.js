@@ -8,7 +8,8 @@ import { getPublicBaseUrl } from '../utils/site-url.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { runInBackground } from '../utils/request-context.js';
 import { notFound } from './serve.js';
-import { QUOTA_COLUMNS, quotaFor, zipB64Limit, MAX_PROJECT_FILES } from '../utils/site-quota.js';
+import { QUOTA_COLUMNS, zipB64Limit, MAX_PROJECT_FILES } from '../utils/site-quota.js';
+import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
 import { listAllFileItems, removePaths } from '../utils/storage-cleanup.js';
 
 const ALLOWED_EXTS = new Set([
@@ -77,6 +78,9 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
   if (!isValidSlug(slugInput)) {
     return jsonResp({ error: '站点名称无效（1-64字符，支持字母、数字、- _ . ~）' }, 400, corsHeaders);
   }
+  const buyCoins = parseCreateCoins(body);
+  if (buyCoins < 0) return jsonResp({ error: '扩容鹅币数无效' }, 400, corsHeaders);
+
   const zipB64 = body?.zip || '';
   if (!zipB64) return jsonResp({ error: '缺少 zip 数据' }, 400, corsHeaders);
 
@@ -87,7 +91,6 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     return jsonResp({ error: 'zip 数据解码失败' }, 400, corsHeaders);
   }
 
-  let quota;
   try {
     const supabase = makeSupabase(env);
     const { data: existing } = await supabase.from('gh_site')
@@ -95,9 +98,19 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     if (existing && (existing.owner_id !== userId || existing.type !== 'project')) {
       return jsonResp({ error: '该站点名称已被占用' }, 409, corsHeaders);
     }
-    quota = quotaFor(existing || { type: 'project' });
-    if (zipData.length > zipB64Limit(quota)) {
-      return jsonResp({ error: `压缩包过大（超过 ${quota.totalKb}KB 额度）` }, 400, corsHeaders);
+
+    const plan = await planCreateQuota({
+      request, supabase, corsHeaders, existing,
+      siteType: 'project', buyCoins, siteName: slugInput
+    });
+    if (plan.err) return plan.err;
+
+    const plannedQuota = plan.desired;
+    let finalQuota = plannedQuota;
+    let purchaseDone = false;
+    let purchaseResult = null;
+    if (zipData.length > zipB64Limit(plannedQuota)) {
+      return jsonResp({ error: `压缩包过大（超过 ${plannedQuota.totalKb}KB 额度）` }, 400, corsHeaders);
     }
 
     let files;
@@ -128,8 +141,8 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
         return jsonResp({ error: `文件数量超过 ${MAX_PROJECT_FILES} 个` }, 400, corsHeaders);
       }
       total += data.length;
-      if (total > quota.totalBytes) {
-        return jsonResp({ error: `解压后总大小超过 ${quota.totalKb}KB` }, 400, corsHeaders);
+      if (total > plannedQuota.totalBytes) {
+        return jsonResp({ error: `解压后总大小超过 ${plannedQuota.totalKb}KB` }, 400, corsHeaders);
       }
       if (path === 'index.html' || path === 'index.md') hasIndex = true;
       toUpload.push([path, data]);
@@ -151,6 +164,7 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     }
 
     let site = existing;
+    const createdNow = !overwrite;
     if (!overwrite) {
       const ip = getClientIP(request);
       const { data: created, error: siteError } = await supabase.from('gh_site').insert({
@@ -163,6 +177,22 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
         return jsonResp({ error: siteError?.message || '创建站点失败' }, 500, corsHeaders);
       }
       site = created;
+    }
+
+    const applied = await applyCreateQuota({
+      env, supabase, corsHeaders, plan, userId, siteName: slugInput
+    });
+    if (!applied.ok) {
+      if (createdNow && !applied.keepSite) await supabase.from('gh_site').delete().eq('id', site.id);
+      return applied.err;
+    }
+
+    finalQuota = applied.quota;
+    purchaseDone = !!applied.purchase;
+    purchaseResult = applied.purchase || null;
+    if (zipData.length > zipB64Limit(finalQuota) || total > finalQuota.totalBytes) {
+      if (createdNow && !purchaseDone) await supabase.from('gh_site').delete().eq('id', site.id);
+      return jsonResp({ error: `内容超过当前 ${finalQuota.totalKb}KB 额度` }, 400, corsHeaders);
     }
 
     const uploaded = [];
@@ -183,9 +213,11 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
           if (written.length) {
             await supabase.storage.from('projects').remove(written).catch(() => {});
           }
-          await supabase.from('gh_site').delete().eq('id', site.id);
+          if (!purchaseDone) await supabase.from('gh_site').delete().eq('id', site.id);
         }
-        return jsonResp({ error: '文件上传失败，请稍后重试' }, 500, corsHeaders);
+        return jsonResp({
+          error: purchaseDone ? '文件上传失败，额度已保留，请重试同名提交' : '文件上传失败，请稍后重试'
+        }, 500, corsHeaders);
       }
       uploaded.push(path);
     }
@@ -207,7 +239,9 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
       name: slugInput,
       type: 'project',
       overwritten: overwrite,
-      url: `${getPublicBaseUrl(env)}/p/${slugInput}`
+      url: `${getPublicBaseUrl(env)}/p/${slugInput}`,
+      quotaTotalKb: finalQuota.totalKb,
+      purchase: purchaseResult
     }, 200, corsHeaders);
   } catch (err) {
     return jsonResp({ error: err.message }, 500, corsHeaders);

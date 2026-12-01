@@ -7,7 +7,8 @@ import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { fetchEmailMap, saveEmailMap } from '../utils/email-map.js';
 import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
-import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
+import { QUOTA_COLUMNS, utf8Bytes } from '../utils/site-quota.js';
+import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
 import { handleCreateProject } from './project.js';
 
 export async function handleCreate(request, env, corsHeaders) {
@@ -26,6 +27,9 @@ export async function handleCreate(request, env, corsHeaders) {
   try { body = await request.json(); } catch {
     return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
   }
+
+  const buyCoins = parseCreateCoins(body);
+  if (buyCoins < 0) return jsonResp({ error: '扩容鹅币数无效' }, 400, corsHeaders);
 
   const slugInput = (body?.slug || '').trim();
   const htmlInput = body?.html || '';
@@ -60,12 +64,19 @@ export async function handleCreate(request, env, corsHeaders) {
       return jsonResp({ error: '该站点名称已被占用' }, 409, corsHeaders);
     }
 
-    const quota = quotaFor(existing || { type: siteType });
-    if (!html || utf8Bytes(storageContent) > quota.totalBytes) {
-      return jsonResp({ error: `内容无效或超过 ${quota.totalKb}KB` }, 400, corsHeaders);
+    const plan = await planCreateQuota({
+      request, supabase, corsHeaders, existing,
+      siteType, buyCoins, siteName: actualSlug
+    });
+    if (plan.err) return plan.err;
+
+    const plannedQuota = plan.desired;
+    if (!html || utf8Bytes(storageContent) > plannedQuota.totalBytes) {
+      return jsonResp({ error: `内容无效或超过 ${plannedQuota.totalKb}KB` }, 400, corsHeaders);
     }
 
     let site = existing;
+    let createdNow = false;
     if (!existing) {
       const { data, error } = await supabase.from('gh_site').insert({
         name: actualSlug,
@@ -77,6 +88,22 @@ export async function handleCreate(request, env, corsHeaders) {
         return jsonResp({ error: error?.message || '创建站点失败' }, 500, corsHeaders);
       }
       site = data;
+      createdNow = true;
+    }
+
+    const applied = await applyCreateQuota({
+      env, supabase, corsHeaders, plan, userId, siteName: actualSlug
+    });
+    if (!applied.ok) {
+      if (createdNow && !applied.keepSite) await supabase.from('gh_site').delete().eq('id', site.id);
+      return applied.err;
+    }
+
+    const finalQuota = applied.quota;
+    const purchaseDone = !!applied.purchase;
+    if (utf8Bytes(storageContent) > finalQuota.totalBytes) {
+      if (createdNow && !purchaseDone) await supabase.from('gh_site').delete().eq('id', site.id);
+      return jsonResp({ error: `内容超过当前 ${finalQuota.totalKb}KB 额度` }, 400, corsHeaders);
     }
 
     const storagePath = isMd
@@ -94,8 +121,10 @@ export async function handleCreate(request, env, corsHeaders) {
     });
 
     if (!storageRes.ok) {
-      if (!existing) await supabase.from('gh_site').delete().eq('id', site.id);
-      return jsonResp({ error: '文件上传失败，请稍后重试' }, 500, corsHeaders);
+      if (createdNow && !purchaseDone) await supabase.from('gh_site').delete().eq('id', site.id);
+      return jsonResp({
+        error: purchaseDone ? '文件上传失败，额度已保留，请重试同名提交' : '文件上传失败，请稍后重试'
+      }, 500, corsHeaders);
     }
 
     if (existing) {
@@ -109,7 +138,9 @@ export async function handleCreate(request, env, corsHeaders) {
       name: actualSlug,
       type: siteType,
       overwritten: !!existing,
-      url: `${getPublicBaseUrl(env)}${isMd ? `/md/${actualSlug}` : `/s/${actualSlug}`}`
+      url: `${getPublicBaseUrl(env)}${isMd ? `/md/${actualSlug}` : `/s/${actualSlug}`}`,
+      quotaTotalKb: finalQuota.totalKb,
+      purchase: applied.purchase || null
     }, 200, corsHeaders);
   } catch (err) {
     return jsonResp({ error: err.message }, 500, corsHeaders);
