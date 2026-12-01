@@ -5,7 +5,7 @@ import { getUserId, isApiKeyRequest, getAdminRole } from './utils/jwt.js';
 import { checkRateLimit } from './utils/rate-limit.js';
 import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
-import { QUOTA_COLUMNS, QUOTA_DEFAULTS, quotaFor, remainingAddMb, previewQuota } from './utils/site-quota.js';
+import { QUOTA_COLUMNS, quotaFor, pricingFrom, remainingCoins, previewQuota } from './utils/site-quota.js';
 
 function todayCN() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -40,6 +40,13 @@ async function sessionUid(request, env, corsHeaders) {
   const uid = await getUserId(request, env);
   if (!uid) return { err: jsonResp({ error: 'Unauthorized' }, 401, corsHeaders) };
   return { uid };
+}
+
+async function loadPricing(supabase) {
+  const { data, error } = await supabase
+    .from('gh_coin_sku').select('config').eq('code', 'site_quota').maybeSingle();
+  if (error) throw error;
+  return pricingFrom(data?.config);
 }
 
 export async function handleCoinSkus(request, env, corsHeaders) {
@@ -113,15 +120,15 @@ export async function handleCoinQuota(request, env, corsHeaders, slug) {
     if (site.owner_id !== auth.uid) return jsonResp({ error: 'Forbidden' }, 403, corsHeaders);
 
     const quota = quotaFor(site);
-    const maxAddMb = remainingAddMb(site, quota);
+    const pricing = await loadPricing(supabase);
+    const maxCoins = remainingCoins(quota, pricing);
     return jsonResp({
       site: name,
       type: site.type,
       quota,
-      purchased: quota.purchased,
-      maxAddMb,
-      config: QUOTA_DEFAULTS,
-      preview: previewQuota(site, quota, 1),
+      pricing,
+      maxCoins,
+      preview: previewQuota(quota, 1, pricing),
     }, 200, corsHeaders);
   } catch (e) {
     return jsonResp({ error: e.message }, 500, corsHeaders);
@@ -140,16 +147,16 @@ export async function handleCoinPurchase(request, env, corsHeaders) {
     return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
   }
   const site = String(body?.site || '').replace(/^md\//, '').trim();
-  const addMb = Number(body?.add_mb);
+  const coins = Number(body?.coins ?? body?.add_mb);
   if (body?.sku && body.sku !== 'site_quota') {
     return jsonResp({ error: '该商品暂未上架' }, 400, corsHeaders);
   }
-  if (!site || !Number.isInteger(addMb)) {
+  if (!site || !Number.isInteger(coins)) {
     return jsonResp({ error: '参数无效' }, 400, corsHeaders);
   }
   try {
     const r = await callCoinRpc(env, 'coin_purchase', {
-      p_uid: auth.uid, p_site: site, p_add_mb: addMb,
+      p_uid: auth.uid, p_site: site, p_add_mb: coins,
     });
     if (r?.error) return jsonResp({ error: r.error, need: r.need, price: r.price, balance: r.balance }, 400, corsHeaders);
     return jsonResp(r, 200, corsHeaders);
@@ -192,6 +199,26 @@ export async function handleAdminCoinAdjust(request, env, corsHeaders) {
     const r = await callCoinRpc(env, 'coin_adjust', {
       p_uid: uid, p_delta: delta, p_note: String(body?.note || ''),
     });
+    if (r?.error) return jsonResp({ error: r.error }, 400, corsHeaders);
+    return jsonResp(r, 200, corsHeaders);
+  } catch (e) {
+    return jsonResp({ error: e.message }, 500, corsHeaders);
+  }
+}
+
+export async function handleAdminCoinConfig(request, env, corsHeaders) {
+  const role = await getAdminRole(request, env);
+  if (role !== 'write') return jsonResp({ error: '仅可写管理员可调定价' }, 403, corsHeaders);
+  let body;
+  try { body = await request.json(); } catch {
+    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
+  }
+  const kb = Number(body?.kb_per_coin);
+  if (!Number.isInteger(kb) || kb < 1) {
+    return jsonResp({ error: '每币额度须为正整数' }, 400, corsHeaders);
+  }
+  try {
+    const r = await callCoinRpc(env, 'coin_set_price', { p_kb: kb });
     if (r?.error) return jsonResp({ error: r.error }, 400, corsHeaders);
     return jsonResp(r, 200, corsHeaders);
   } catch (e) {

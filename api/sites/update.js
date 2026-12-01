@@ -59,8 +59,8 @@ export async function handleUpdate(request, env, corsHeaders) {
 
     const quota = quotaFor(site);
     const content = isMd ? mdInput : htmlInput;
-    if (utf8Bytes(content) > quota.maxFileBytes) {
-      return jsonResp({ error: `内容超过 ${quota.maxFileKb}KB` }, 400, corsHeaders);
+    if (utf8Bytes(content) > quota.totalBytes) {
+      return jsonResp({ error: `内容超过 ${quota.totalKb}KB` }, 400, corsHeaders);
     }
 
     // 更新文件 - Markdown 用 md/<owner>/，HTML 用 sites/

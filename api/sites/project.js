@@ -8,7 +8,7 @@ import { getPublicBaseUrl } from '../utils/site-url.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { runInBackground } from '../utils/request-context.js';
 import { notFound } from './serve.js';
-import { QUOTA_COLUMNS, quotaFor, zipB64Limit } from '../utils/site-quota.js';
+import { QUOTA_COLUMNS, quotaFor, zipB64Limit, MAX_PROJECT_FILES } from '../utils/site-quota.js';
 import { listAllFileItems, removePaths } from '../utils/storage-cleanup.js';
 
 const ALLOWED_EXTS = new Set([
@@ -60,6 +60,18 @@ const MIME = {
   wasm: 'application/wasm',
 };
 
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function isSafePath(p) {
+  if (!p || p.startsWith('/') || p.includes('\\')) return false;
+  return !p.split('/').includes('..');
+}
+
 export async function handleCreateProject(request, env, corsHeaders, body, userId) {
   const slugInput = (body?.slug || '').trim().replace(/^md\//, '');
   if (!isValidSlug(slugInput)) {
@@ -85,7 +97,7 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     }
     quota = quotaFor(existing || { type: 'project' });
     if (zipData.length > zipB64Limit(quota)) {
-      return jsonResp({ error: `压缩包过大（超过 ${quota.totalMb}MB 额度）` }, 400, corsHeaders);
+      return jsonResp({ error: `压缩包过大（超过 ${quota.totalKb}KB 额度）` }, 400, corsHeaders);
     }
 
     let files;
@@ -112,15 +124,12 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
       if (!ALLOWED_EXTS.has(ext)) {
         return jsonResp({ error: `不允许的文件类型: ${path}（仅支持代码/文本文件）` }, 400, corsHeaders);
       }
-      if (data.length > quota.maxFileBytes) {
-        return jsonResp({ error: `单文件超过 ${quota.maxFileKb}KB: ${path}` }, 400, corsHeaders);
-      }
-      if (toUpload.length >= quota.maxFiles) {
-        return jsonResp({ error: `文件数量超过 ${quota.maxFiles} 个` }, 400, corsHeaders);
+      if (toUpload.length >= MAX_PROJECT_FILES) {
+        return jsonResp({ error: `文件数量超过 ${MAX_PROJECT_FILES} 个` }, 400, corsHeaders);
       }
       total += data.length;
       if (total > quota.totalBytes) {
-        return jsonResp({ error: `解压后总大小超过 ${quota.totalMb}MB` }, 400, corsHeaders);
+        return jsonResp({ error: `解压后总大小超过 ${quota.totalKb}KB` }, 400, corsHeaders);
       }
       if (path === 'index.html' || path === 'index.md') hasIndex = true;
       toUpload.push([path, data]);

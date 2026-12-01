@@ -61,8 +61,8 @@ export async function handleCreate(request, env, corsHeaders) {
     }
 
     const quota = quotaFor(existing || { type: siteType });
-    if (!html || utf8Bytes(storageContent) > quota.maxFileBytes) {
-      return jsonResp({ error: `内容无效或超过 ${quota.maxFileKb}KB` }, 400, corsHeaders);
+    if (!html || utf8Bytes(storageContent) > quota.totalBytes) {
+      return jsonResp({ error: `内容无效或超过 ${quota.totalKb}KB` }, 400, corsHeaders);
     }
 
     let site = existing;

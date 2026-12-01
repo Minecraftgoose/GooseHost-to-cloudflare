@@ -333,6 +333,7 @@
                     break;
                 case 'play': await renderPlay(token); break;
                 case 'announcement': await renderAnnouncement(token); break;
+                case 'coins': await renderCoinSettings(token); break;
                 case 'tools': await renderTools(token); break;
                 case 'blocks': await renderBlocks(token); break;
                 default: await renderOverview(token);
@@ -707,6 +708,16 @@
             ]) + `<div class="gh-divider"></div><p class="gh-note">点站点行看详情；勾选左侧复选框可<b>批量删除</b>，右侧「删除」可单个直接删站（都先清 Storage 文件再删记录）。点复选框所在格子的任意位置都只勾选，不会跳详情页。</p>`);
         html += `</div>`;
 
+        html += cardPadded('fa-coins', '鹅币',
+            kv([['当前余额', `<strong style="font-size:18px">${fmtNum(d.coinBalance || 0)}</strong>`]]) +
+            `<div class="gh-divider"></div>` +
+            `<div class="gh-grid gh-grid-2" style="gap:10px">` +
+            `<div class="gh-field"><label class="gh-label">发放 / 扣减（正数发、负数扣）</label>` +
+            `<input id="coinAdjustDelta" class="gh-input" type="number" step="1" placeholder="例如 50 或 -20"></div>` +
+            `<div class="gh-field"><label class="gh-label">备注</label>` +
+            `<input id="coinAdjustNote" class="gh-input" maxlength="100" placeholder="可选"></div></div>`,
+            `<button class="gh-btn gh-btn-primary" data-action="coin-adjust" data-uid="${esc(u.uid)}"><i class="fas fa-paper-plane"></i> 提交</button>`);
+
         const siteRows = (d.sites || []).map(s => `<tr class="gh-row-click" data-action="open-site" data-slug="${esc(s.name)}" data-from="${esc(u.uid)}">
             <td class="gh-cell-select" data-action="select-cell" data-scope="sites" data-id="${esc(s.name)}"><input type="checkbox" class="gh-check" data-action="select" data-scope="sites" data-id="${esc(s.name)}" ${sel('sites').has(s.name) ? 'checked' : ''} aria-label="选择站点 ${esc(s.name)}"></td>
             <td class="gh-cell-strong gh-mono">${esc(s.name)}</td>
@@ -916,6 +927,41 @@
             `<div class="gh-divider"></div><p class="gh-note" style="margin-bottom:8px">最近 ${(d.comments || []).length} 条评论</p>` +
             (list || empty('fa-comment', '暂无评论')) + `</div>` +
             `<div class="gh-modal-foot"><button class="gh-btn" data-action="modal-close">关闭</button></div>`, true);
+    }
+
+    /* ------------------------------------------------------------------
+     * 鹅币设置
+     * ------------------------------------------------------------------ */
+
+    async function renderCoinSettings(token) {
+        setCrumb([{ text: '鹅币设置' }]);
+        view.innerHTML = pageHead('fa-coins', '鹅币设置', '扩容定价与全部流水', refreshBtn()) + loading();
+        const [skus, led] = await Promise.all([
+            api('/api/coins/skus'),
+            api('/api/admin/coins')
+        ]);
+        if (!guard(token)) return;
+        const cfg = (skus.skus || []).find(k => k.code === 'site_quota');
+        const kb = Number(cfg && cfg.config && cfg.config.kb_per_coin) || 100;
+        const labels = { checkin: '每日签到', purchase: '购买扩容', admin_adjust: '管理员调账' };
+        const rows = (led.ledger || []).map(x => `<tr>
+            <td class="gh-cell-muted gh-mono" title="${esc(x.user_id)}">${esc(String(x.user_id || '').slice(0, 8))}…</td>
+            <td>${esc(labels[x.reason] || x.reason)}</td>
+            <td class="gh-cell-strong">${x.delta > 0 ? '+' : ''}${fmtNum(x.delta)}</td>
+            <td class="gh-cell-muted">${esc(x.site_name || '—')}</td>
+            <td class="gh-cell-muted gh-nowrap">${fmtDate(x.created_at)}</td>
+            <td class="gh-cell-muted">${fmtNum(x.balance_after)}</td></tr>`).join('');
+
+        let html = pageHead('fa-coins', '鹅币设置', '定价与流水', refreshBtn());
+        html += cardPadded('fa-tag', '扩容定价',
+            `<div class="gh-field"><label class="gh-label">每 1 鹅币给几 KB</label>` +
+            `<input id="coinKbPerCoin" class="gh-input" type="number" min="1" step="1" value="${kb}"></div>` +
+            `<p class="gh-note" style="margin-top:8px">当前 1 鹅币 = ${kb} KB。只能填正整数；改动只影响之后的购买，已购站点额度不变。</p>`,
+            `<button class="gh-btn gh-btn-primary" data-action="coin-price-save"><i class="fas fa-floppy-disk"></i> 保存定价</button>`);
+        html += card('fa-receipt', '最近 100 条流水', tableHtml(
+            ['用户', '类型', '变动', '站点', '时间', '变动后余额'], [rows].flat().filter(Boolean),
+            empty('fa-receipt', '暂无鹅币流水')));
+        view.innerHTML = html;
     }
 
     /* ------------------------------------------------------------------
@@ -1378,6 +1424,46 @@
                 break;
             }
             case 'modal-close': closeModal(); break;
+            case 'coin-price-save': {
+                const el = document.getElementById('coinKbPerCoin');
+                const kb = Number(el && el.value);
+                if (!Number.isInteger(kb) || kb < 1) { toast('每币额度须为正整数', 'error'); break; }
+                confirmAction({
+                    title: '调整扩容定价',
+                    message: `把「每 1 鹅币」改成 ${kb} KB？已有站点额度不受影响。`,
+                    confirmText: '保存',
+                    danger: false,
+                    onConfirm: async () => {
+                        await post('/api/admin/coins/config', { kb_per_coin: kb });
+                        forceRefresh = true;
+                        toast('定价已更新', 'success');
+                        await renderRoute();
+                    }
+                });
+                break;
+            }
+            case 'coin-adjust': {
+                const uid = ds.uid;
+                const deltaEl = document.getElementById('coinAdjustDelta');
+                const noteEl = document.getElementById('coinAdjustNote');
+                const delta = Number(deltaEl && deltaEl.value);
+                const note = String((noteEl && noteEl.value) || '').trim();
+                if (!Number.isInteger(delta) || delta === 0) { toast('请输入非零整数', 'error'); break; }
+                confirmAction({
+                    title: delta > 0 ? '发放鹅币' : '扣减鹅币',
+                    message: `给 ${uid} ${delta > 0 ? '发放' : '扣减'} ${Math.abs(delta)} 鹅币？`,
+                    detail: note ? '备注：' + note : '',
+                    confirmText: '确认',
+                    danger: false,
+                    onConfirm: async () => {
+                        await post('/api/admin/coins/adjust', { user_id: uid, delta: delta, note: note });
+                        forceRefresh = true;
+                        toast('鹅币已调整', 'success');
+                        await renderRoute();
+                    }
+                });
+                break;
+            }
             case 'modal-confirm': {
                 const fn = pendingConfirm;
                 closeModal();

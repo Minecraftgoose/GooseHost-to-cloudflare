@@ -5,6 +5,7 @@ import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
+import { listAllFileItems } from '../utils/storage-cleanup.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -112,8 +113,15 @@ export async function handlePutProjectFile(request, env, corsHeaders, slug, relP
   const content = body?.content;
   if (typeof content !== 'string') return jsonResp({ error: '缺少 content 字段' }, 400, corsHeaders);
   const quota = quotaFor(auth.site);
-  if (utf8Bytes(content) > quota.maxFileBytes) {
-    return jsonResp({ error: `单文件超过 ${quota.maxFileKb}KB` }, 400, corsHeaders);
+  const size = utf8Bytes(content);
+  const prefix = `${auth.site.owner_id}/${slug}/`;
+  const items = await listAllFileItems(env, 'projects', prefix);
+  const used = items.reduce((acc, i) => {
+    if (i.path === prefix + rel) return acc;
+    return acc + (Number(i.size) || 0);
+  }, 0);
+  if (used + size > quota.totalBytes) {
+    return jsonResp({ error: `站点总量超过 ${quota.totalKb}KB` }, 400, corsHeaders);
   }
 
   const storagePath = `projects/${auth.site.owner_id}/${slug}/${rel}`;

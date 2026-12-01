@@ -604,17 +604,12 @@
             if (currentPage === 'coins') loadCoinLedger();
         }
 
-        function shopPreview(quota, cfg, addMb) {
-            const room = quota.isProject
-                ? cfg.capTotalMb - quota.totalMb
-                : Math.ceil((cfg.capMaxFileKb - quota.maxFileKb) / 1024);
-            const eff = Math.max(0, Math.min(Number(addMb) || 0, Math.min(cfg.maxAddMb, room)));
-            const totalMb = quota.isProject ? Math.min(cfg.capTotalMb, quota.totalMb + eff) : quota.totalMb;
-            const maxFiles = quota.isProject
-                ? Math.min(cfg.capMaxFiles, cfg.baseMaxFiles + (totalMb - cfg.baseTotalMb) * cfg.filesPerMb)
-                : quota.maxFiles;
-            const maxFileKb = Math.min(cfg.capMaxFileKb, quota.maxFileKb + eff * 1024);
-            return { eff, price: eff * cfg.unitPrice, totalMb, maxFiles, maxFileKb };
+        function shopPreview(quota, pricing, coins) {
+            const room = Math.max(0, quota.capKb - quota.totalKb);
+            const max = Math.max(0, Math.min(pricing.maxCoins, Math.ceil(room / pricing.kbPerCoin)));
+            const eff = Math.max(0, Math.min(Number(coins) || 0, max));
+            const totalKb = Math.min(quota.capKb, quota.totalKb + eff * pricing.kbPerCoin);
+            return { eff, price: eff, gainKb: totalKb - quota.totalKb, totalKb, kbPerCoin: pricing.kbPerCoin };
         }
 
         function fmtKb(kb) {
@@ -626,20 +621,20 @@
             if (!box) return;
             const q = window.__shopQuota;
             const btn = document.getElementById('shopBuyBtn');
-            if (!q || !q.config) {
+            if (!q || !q.pricing) {
                 box.innerHTML = '<div class="gh-shop-muted">先选择一个站点。</div>';
                 if (btn) btn.disabled = true;
                 return;
             }
-            const add = Number(document.getElementById('shopAddMb').value) || 0;
-            const p = shopPreview(q.quota, q.config, add);
+            const coins = Number(document.getElementById('shopAddMb').value) || 0;
+            const p = shopPreview(q.quota, q.pricing, coins);
             const cur = q.quota;
             box.innerHTML = `
-                <div class="gh-shop-line"><span>本次生效</span><b>${p.eff} MB</b></div>
+                <div class="gh-shop-line"><span>每 1 鹅币</span><b>+${p.kbPerCoin} KB</b></div>
+                <div class="gh-shop-line"><span>本次生效</span><b>${p.eff} 鹅币 · +${p.gainKb} KB</b></div>
                 <div class="gh-shop-line"><span>花费</span><b>${p.price} 鹅币</b></div>
-                <div class="gh-shop-line"><span>总量</span><b>${cur.isProject ? cur.totalMb + 'MB → ' + p.totalMb + 'MB' : '—'}</b></div>
-                <div class="gh-shop-line"><span>文件数</span><b>${cur.isProject ? cur.maxFiles + ' → ' + p.maxFiles : '—'}</b></div>
-                <div class="gh-shop-line"><span>单文件上限</span><b>${fmtKb(cur.maxFileKb)} → ${fmtKb(p.maxFileKb)}</b></div>`;
+                <div class="gh-shop-line"><span>站点总额度</span><b>${fmtKb(cur.totalKb)} → ${fmtKb(p.totalKb)}</b></div>
+                <div class="gh-shop-line"><span>额度上限</span><b>${fmtKb(cur.capKb)}</b></div>`;
             if (btn) btn.disabled = p.eff < 1;
         }
 
@@ -663,12 +658,12 @@
             }
             window.__shopQuota = r.data;
             if (tag) {
-                tag.textContent = `${r.data.type === 'project' ? '项目站' : '单文件站'} · 已购 ${r.data.purchased ? '是' : '否'} · 还能加 ${r.data.maxAddMb}MB`;
+                tag.textContent = `${r.data.type === 'project' ? '项目站' : '单文件站'} · 当前 ${fmtKb(r.data.quota.totalKb)} · 还能花 ${r.data.maxCoins} 币`;
             }
             const inp = document.getElementById('shopAddMb');
             if (inp) {
-                inp.max = r.data.maxAddMb;
-                if (Number(inp.value) > r.data.maxAddMb) inp.value = r.data.maxAddMb;
+                inp.max = r.data.maxCoins;
+                if (Number(inp.value) > r.data.maxCoins) inp.value = r.data.maxCoins;
                 if (Number(inp.value) < 1) inp.value = 1;
             }
             renderShopPreview();
@@ -739,7 +734,7 @@
             const r = await coinApi('/api/coins/purchase', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sku: 'site_quota', site: q.site, add_mb: add })
+                body: JSON.stringify({ sku: 'site_quota', site: q.site, coins: add })
             });
             if (!r.ok) {
                 const msg = r.data.error === '鹅币不足'
@@ -1330,7 +1325,7 @@
                         <span><i class="fas fa-eye"></i> 访问量：${s.visit_count || 0}</span>
                         <span><i class="fas fa-calendar"></i> 创建：${formatDate(s.created_at)}</span>
                         <span><i class="fas fa-clock"></i> 更新：${formatTime(new Date(s.updated_at))}</span>
-                        <span><i class="fas fa-database"></i> 额度：${data.quota ? (data.quota.isProject ? data.quota.totalMb + 'MB / ' + data.quota.maxFiles + ' 文件 / ' + fmtKb(data.quota.maxFileKb) : '单文件 ' + fmtKb(data.quota.maxFileKb)) : '默认'}</span>
+                        <span><i class="fas fa-database"></i> 额度：${data.quota ? fmtKb(data.quota.totalKb) + ' / 上限 ' + fmtKb(data.quota.capKb) : '默认'}</span>
                         <span id="macosStatusCell" style="display:none;"><i class="fab fa-apple"></i> macOS 审核：<span id="macosStatusText">查询中...</span></span>
                     </div>
                     <div class="detail-files-title">文件列表（${data.files.length}）</div>
