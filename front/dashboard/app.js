@@ -33,7 +33,9 @@
             me: '/dashboard/me',
             settingsMe: '/dashboard/settings/me',
             settingsSafe: '/dashboard/settings/safe',
-            settingsKeys: '/dashboard/settings/apikeys'
+            settingsKeys: '/dashboard/settings/apikeys',
+            shop: '/dashboard/settings/shop',
+            coins: '/dashboard/settings/coins'
         };
         let currentPage = 'overview';
 
@@ -84,6 +86,9 @@
             if (page === 'sites') loadSites();
             if (page === 'me' || page === 'settingsMe') loadMeProfile();
             if (page === 'settingsKeys') loadTokens();
+            if (page === 'me' || page === 'shop' || page === 'coins') loadCoinSummary();
+            if (page === 'shop') loadShop();
+            if (page === 'coins') loadCoinLedger();
             if (page === 'deploy') updateEditorVisibility();
 
             const tabKey = updateTabbar(page);
@@ -102,7 +107,7 @@
         function parseRoute() {
             const raw = location.pathname.replace(/\/+$/, '');
             if (raw === '/dashboard' || raw.endsWith('/dashboard.html')) return navigateTo('overview');
-            const m = raw.match(/^\/dashboard\/(settings\/me|settings\/safe|settings\/apikeys|deploy|mysite|settings|account|preferences|overview|copilot|playground|me)(?:\/(.+))?$/);
+            const m = raw.match(/^\/dashboard\/(settings\/me|settings\/safe|settings\/apikeys|settings\/shop|settings\/coins|deploy|mysite|settings|account|preferences|overview|copilot|playground|me)(?:\/(.+))?$/);
             if (m) {
                 const seg = m[1];
                 const slug = m[2] ? decodeURIComponent(m[2]) : null;
@@ -110,7 +115,7 @@
                     showSiteDetail(slug);
                     return;
                 }
-                const map = { 'settings/me': 'settingsMe', 'settings/safe': 'settingsSafe', 'settings/apikeys': 'settingsKeys', deploy: 'deploy', mysite: 'sites', settings: 'me', preferences: 'me', account: 'me', overview: 'overview', copilot: 'copilot', playground: 'playground', me: 'me' };
+                const map = { 'settings/me': 'settingsMe', 'settings/safe': 'settingsSafe', 'settings/apikeys': 'settingsKeys', 'settings/shop': 'shop', 'settings/coins': 'coins', deploy: 'deploy', mysite: 'sites', settings: 'me', preferences: 'me', account: 'me', overview: 'overview', copilot: 'copilot', playground: 'playground', me: 'me' };
                 return navigateTo(map[seg]);
             }
             return navigateTo('overview');
@@ -158,7 +163,7 @@
         function tabKeyFor(page) {
             if (page === 'overview' || page === 'deploy') return 'home';
             if (page === 'sites' || page === 'detail') return 'sites';
-            if (['me', 'preferences', 'account', 'settingsMe', 'settingsSafe', 'settingsKeys'].includes(page)) return 'me';
+            if (['me', 'preferences', 'account', 'settingsMe', 'settingsSafe', 'settingsKeys', 'shop', 'coins'].includes(page)) return 'me';
             return page;
         }
 
@@ -559,6 +564,220 @@
             if (a) a.addEventListener('input', updateAvatarPreview);
         })();
 
+        async function coinApi(path, opts) {
+            const res = await apiFetch(API_URL + path, opts || {});
+            const data = await res.json().catch(() => ({}));
+            return { ok: res.ok, status: res.status, data };
+        }
+
+        function coinNum(v) { return Number(v || 0) || 0; }
+
+        async function loadCoinSummary() {
+            const r = await coinApi('/api/coins');
+            if (!r.ok) return;
+            const d = r.data;
+            const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            set('meCoinBalance', coinNum(d.balance));
+            set('meCoinStreak', coinNum(d.streak));
+            set('shopBalance', coinNum(d.balance));
+            const btn = document.getElementById('meCheckinBtn');
+            if (btn) {
+                btn.disabled = !!d.checkedInToday;
+                btn.textContent = d.checkedInToday ? '今日已签' : '签到';
+            }
+            const sum = document.getElementById('coinSummary');
+            if (sum) {
+                sum.innerHTML = `<div class="gh-coin-stat"><b>${coinNum(d.balance)}</b><span>鹅币余额</span></div>`
+                    + `<div class="gh-coin-stat"><b>${coinNum(d.streak)}</b><span>连续签到（天）</span></div>`
+                    + `<div class="gh-coin-stat"><b>${d.checkedInToday ? '已签' : '未签'}</b><span>今日签到</span></div>`;
+            }
+        }
+
+        async function doCheckin() {
+            const btn = document.getElementById('meCheckinBtn');
+            if (btn) btn.disabled = true;
+            const r = await coinApi('/api/coins/checkin', { method: 'POST' });
+            if (!r.ok) showToast(r.data.error || '签到失败', 'error');
+            else if (r.data.already) showToast('今日已签到');
+            else showToast(`签到成功，获得 ${r.data.awarded} 鹅币`);
+            await loadCoinSummary();
+            if (currentPage === 'coins') loadCoinLedger();
+        }
+
+        function shopPreview(quota, cfg, addMb) {
+            const room = quota.isProject
+                ? cfg.capTotalMb - quota.totalMb
+                : Math.ceil((cfg.capMaxFileKb - quota.maxFileKb) / 1024);
+            const eff = Math.max(0, Math.min(Number(addMb) || 0, Math.min(cfg.maxAddMb, room)));
+            const totalMb = quota.isProject ? Math.min(cfg.capTotalMb, quota.totalMb + eff) : quota.totalMb;
+            const maxFiles = quota.isProject
+                ? Math.min(cfg.capMaxFiles, cfg.baseMaxFiles + (totalMb - cfg.baseTotalMb) * cfg.filesPerMb)
+                : quota.maxFiles;
+            const maxFileKb = Math.min(cfg.capMaxFileKb, quota.maxFileKb + eff * 1024);
+            return { eff, price: eff * cfg.unitPrice, totalMb, maxFiles, maxFileKb };
+        }
+
+        function fmtKb(kb) {
+            return kb >= 1024 ? (kb / 1024).toFixed(kb % 1024 ? 1 : 0) + 'MB' : kb + 'KB';
+        }
+
+        function renderShopPreview() {
+            const box = document.getElementById('shopPreview');
+            if (!box) return;
+            const q = window.__shopQuota;
+            const btn = document.getElementById('shopBuyBtn');
+            if (!q || !q.config) {
+                box.innerHTML = '<div class="gh-shop-muted">先选择一个站点。</div>';
+                if (btn) btn.disabled = true;
+                return;
+            }
+            const add = Number(document.getElementById('shopAddMb').value) || 0;
+            const p = shopPreview(q.quota, q.config, add);
+            const cur = q.quota;
+            box.innerHTML = `
+                <div class="gh-shop-line"><span>本次生效</span><b>${p.eff} MB</b></div>
+                <div class="gh-shop-line"><span>花费</span><b>${p.price} 鹅币</b></div>
+                <div class="gh-shop-line"><span>总量</span><b>${cur.isProject ? cur.totalMb + 'MB → ' + p.totalMb + 'MB' : '—'}</b></div>
+                <div class="gh-shop-line"><span>文件数</span><b>${cur.isProject ? cur.maxFiles + ' → ' + p.maxFiles : '—'}</b></div>
+                <div class="gh-shop-line"><span>单文件上限</span><b>${fmtKb(cur.maxFileKb)} → ${fmtKb(p.maxFileKb)}</b></div>`;
+            if (btn) btn.disabled = p.eff < 1;
+        }
+
+        async function onShopSiteChange() {
+            const sel = document.getElementById('shopSite');
+            const tag = document.getElementById('shopQuotaTag');
+            if (!sel) return;
+            const slug = sel.value;
+            if (!slug) {
+                window.__shopQuota = null;
+                if (tag) tag.textContent = '';
+                renderShopPreview();
+                return;
+            }
+            const r = await coinApi('/api/coins/quota/' + encodeURIComponent(slug));
+            if (!r.ok) {
+                window.__shopQuota = null;
+                if (tag) tag.textContent = '额度读取失败';
+                renderShopPreview();
+                return;
+            }
+            window.__shopQuota = r.data;
+            if (tag) {
+                tag.textContent = `${r.data.type === 'project' ? '项目站' : '单文件站'} · 已购 ${r.data.purchased ? '是' : '否'} · 还能加 ${r.data.maxAddMb}MB`;
+            }
+            const inp = document.getElementById('shopAddMb');
+            if (inp) {
+                inp.max = r.data.maxAddMb;
+                if (Number(inp.value) > r.data.maxAddMb) inp.value = r.data.maxAddMb;
+                if (Number(inp.value) < 1) inp.value = 1;
+            }
+            renderShopPreview();
+        }
+
+        async function loadShopSites() {
+            const sel = document.getElementById('shopSite');
+            if (!sel) return;
+            const r = await coinApi('/api/my-sites');
+            const list = Array.isArray(r.data) ? r.data : (r.data.sites || []);
+            sel.innerHTML = list.length
+                ? list.map(x => `<option value="${escapeHtml(x.name)}">${escapeHtml(x.name)} (${escapeHtml(x.type)})</option>`).join('')
+                : '<option value="">暂无站点</option>';
+            if (!window.__shopBound) {
+                sel.addEventListener('change', onShopSiteChange);
+                const inp = document.getElementById('shopAddMb');
+                if (inp) inp.addEventListener('input', renderShopPreview);
+                window.__shopBound = true;
+            }
+        }
+
+        function openSkuPanel() {
+            const panel = document.getElementById('skuBuyPanel');
+            if (panel) panel.style.display = 'block';
+            onShopSiteChange();
+        }
+
+        async function loadShop() {
+            const grid = document.getElementById('skuGrid');
+            if (!grid) return;
+            const r = await coinApi('/api/coins/skus');
+            if (!r.ok) {
+                grid.innerHTML = '<div class="gh-shop-muted">商品载入失败</div>';
+                return;
+            }
+            grid.innerHTML = r.data.skus.map(k => `
+                <button type="button" class="gh-sku-card${k.enabled ? '' : ' gh-sku-off'}" data-code="${escapeHtml(k.code)}" ${k.enabled ? '' : 'disabled'}>
+                    <i class="${escapeHtml(k.icon)}" aria-hidden="true"></i>
+                    <div class="gh-sku-title">${escapeHtml(k.title)}</div>
+                    <div class="gh-sku-sub">${escapeHtml(k.subtitle)}</div>
+                    <span class="gh-sku-tag">${k.enabled ? '点击选购' : '即将上线'}</span>
+                </button>`).join('');
+            grid.querySelectorAll('.gh-sku-card:not(.gh-sku-off)').forEach(el => {
+                el.addEventListener('click', openSkuPanel);
+            });
+            await loadShopSites();
+            if (window.__shopPreSite) {
+                const sel = document.getElementById('shopSite');
+                if (sel) sel.value = window.__shopPreSite;
+                window.__shopPreSite = null;
+                openSkuPanel();
+            } else {
+                onShopSiteChange();
+            }
+        }
+
+        function goShopForSite(slug) {
+            window.__shopPreSite = slug;
+            navigateTo('shop');
+        }
+
+        async function doPurchase() {
+            const q = window.__shopQuota;
+            if (!q) { showToast('请先选择站点', 'error'); return; }
+            const add = Number(document.getElementById('shopAddMb').value) || 0;
+            const btn = document.getElementById('shopBuyBtn');
+            if (btn) btn.disabled = true;
+            const r = await coinApi('/api/coins/purchase', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sku: 'site_quota', site: q.site, add_mb: add })
+            });
+            if (!r.ok) {
+                const msg = r.data.error === '鹅币不足'
+                    ? `还差 ${r.data.need} 鹅币，去签到`
+                    : (r.data.error || '购买失败');
+                showToast(msg, 'error');
+            } else {
+                showToast(`购买成功，花费 ${r.data.spent} 鹅币`);
+            }
+            await loadCoinSummary();
+            await onShopSiteChange();
+            if (btn) btn.disabled = false;
+        }
+
+        async function loadCoinLedger() {
+            const box = document.getElementById('coinLedger');
+            if (!box) return;
+            const r = await coinApi('/api/coins');
+            if (!r.ok) {
+                box.innerHTML = '<div class="gh-shop-muted">流水载入失败</div>';
+                return;
+            }
+            const rows = r.data.ledger || [];
+            if (!rows.length) {
+                box.innerHTML = '<div class="gh-shop-muted">还没有鹅币记录，去「我的」签到吧。</div>';
+                return;
+            }
+            const label = { checkin: '每日签到', purchase: '购买扩容', admin_adjust: '管理员调账' };
+            box.innerHTML = rows.map(x => `
+                <div class="gh-ledger-row">
+                    <div>
+                        <div class="gh-ledger-title">${escapeHtml(label[x.reason] || x.reason)}${x.site_name ? ' · ' + escapeHtml(x.site_name) : ''}</div>
+                        <div class="gh-ledger-time">${escapeHtml(String(x.created_at || '').slice(0, 19).replace('T', ' '))}</div>
+                    </div>
+                    <div class="gh-ledger-delta${x.delta < 0 ? ' minus' : ''}">${x.delta > 0 ? '+' : ''}${x.delta}</div>
+                </div>`).join('');
+        }
+
         const fileInput = document.getElementById('fileInput');
         const mdFileInput = document.getElementById('mdFileInput');
         const projInput = document.getElementById('projInput');
@@ -613,9 +832,7 @@
                 return;
             }
             if (file.size > 500 * 1024) {
-                setFileStatus(nameEl, '文件超过 500KB 限制', true);
-                showToast('文件超过 500KB 限制', 'error');
-                return;
+                setFileStatus(nameEl, '文件较大，最终大小由服务端按站点额度判定', false);
             }
             const reader = new FileReader();
             reader.onload = (e) => {
@@ -732,9 +949,7 @@
                 return;
             }
             if (file.size > 500 * 1024) {
-                setFileStatus(nameEl, '文件超过 500KB 限制', true);
-                showToast('文件超过 500KB 限制', 'error');
-                return;
+                setFileStatus(nameEl, '文件较大，最终大小由服务端按站点额度判定', false);
             }
             const reader = new FileReader();
             reader.onload = (e) => {
@@ -894,6 +1109,14 @@
                     showToast('读取 zip 失败: ' + (err.message || '未知错误'), 'error'); return;
                 }
             }
+
+            try {
+                const qres = await apiFetch(API_URL + '/api/coins/quota/' + encodeURIComponent(slug));
+                if (qres.ok) {
+                    const ok = await showConfirm('覆盖站点', `站点「${slug}」已存在，提交将覆盖原内容。继续吗？`);
+                    if (!ok) return;
+                }
+            } catch { }
 
             btn.disabled = true;
             btn.innerHTML = '<span class="infinity-btn"></span> 部署中...';
@@ -1099,6 +1322,7 @@
                         <div class="detail-actions">
                             <a href="${visitUrl}" target="_blank" class="btn btn-primary"><i class="fas fa-external-link-alt"></i> 访问</a>
                             ${siteType !== 'project' ? `<button class="btn" onclick="editSite('${attrJs(s.name)}','${s.type}');return false;"><i class="fas fa-edit"></i> 编辑</button>` : ''}
+                            <button class="btn" onclick="goShopForSite('${attrJs(s.name)}');return false;"><i class="fas fa-hard-drive"></i> 扩容</button>
                             <button class="btn btn-danger" onclick="confirmDelete('${attrJs(s.name)}');return false;"><i class="fas fa-trash"></i> 删除</button>
                         </div>
                     </div>
@@ -1106,6 +1330,7 @@
                         <span><i class="fas fa-eye"></i> 访问量：${s.visit_count || 0}</span>
                         <span><i class="fas fa-calendar"></i> 创建：${formatDate(s.created_at)}</span>
                         <span><i class="fas fa-clock"></i> 更新：${formatTime(new Date(s.updated_at))}</span>
+                        <span><i class="fas fa-database"></i> 额度：${data.quota ? (data.quota.isProject ? data.quota.totalMb + 'MB / ' + data.quota.maxFiles + ' 文件 / ' + fmtKb(data.quota.maxFileKb) : '单文件 ' + fmtKb(data.quota.maxFileKb)) : '默认'}</span>
                         <span id="macosStatusCell" style="display:none;"><i class="fab fa-apple"></i> macOS 审核：<span id="macosStatusText">查询中...</span></span>
                     </div>
                     <div class="detail-files-title">文件列表（${data.files.length}）</div>
@@ -1197,7 +1422,7 @@
                 const content = String(reader.result).split(',')[1];
                 if (!content) { showToast('读取文件失败', 'error'); return; }
                 const bytes = Math.ceil((content.length * 3) / 4);
-                if (bytes > 200 * 1024) { showToast('文件超过 200KB', 'error'); return; }
+                if (bytes > 200 * 1024) { showToast('文件较大，将由服务端按站点额度判定'); }
                 const token = localStorage.getItem('sb_token');
                 if (!token) { showToast('请先登录', 'error'); return; }
                 try {
@@ -1255,7 +1480,7 @@
             const content = document.getElementById('projFileContent').value;
             const token = localStorage.getItem('sb_token');
             if (!token) { showToast('请先登录', 'error'); return; }
-            if (content.length > 200 * 1024) { showToast('单文件超过 200KB', 'error'); return; }
+            if (content.length > 200 * 1024) { showToast('文件较大，将由服务端按站点额度判定'); }
             const btn = document.getElementById('projFileSaveBtn');
             btn.disabled = true;
             btn.innerHTML = '<span class="infinity-btn"></span> 保存中...';

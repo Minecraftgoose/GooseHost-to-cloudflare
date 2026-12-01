@@ -4,6 +4,7 @@ import { getUserId } from '../utils/jwt.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { getClientIP } from '../utils/rate-limit.js';
+import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -54,8 +55,6 @@ const MIME = {
   wasm: 'application/wasm',
 };
 
-const MAX_FILE_SIZE = 200 * 1024; // 单文件 200KB
-
 function isSafePath(p) {
   if (!p || p.startsWith('/') || p.includes('\\')) return false;
   return !p.split('/').includes('..');
@@ -73,7 +72,7 @@ async function authSite(env, request, slug, corsHeaders) {
   const supabase = makeSupabase(env);
   const { data: site, error } = await supabase
     .from('gh_site')
-    .select('owner_id, type')
+    .select(QUOTA_COLUMNS)
     .eq('name', slug)
     .maybeSingle();
   if (error || !site) return { err: jsonResp({ error: 'Site not found' }, 404, corsHeaders) };
@@ -112,7 +111,10 @@ export async function handlePutProjectFile(request, env, corsHeaders, slug, relP
   try { body = await request.json(); } catch { return jsonResp({ error: '请求体无效' }, 400, corsHeaders); }
   const content = body?.content;
   if (typeof content !== 'string') return jsonResp({ error: '缺少 content 字段' }, 400, corsHeaders);
-  if (content.length > MAX_FILE_SIZE) return jsonResp({ error: '单文件超过 200KB' }, 400, corsHeaders);
+  const quota = quotaFor(auth.site);
+  if (utf8Bytes(content) > quota.maxFileBytes) {
+    return jsonResp({ error: `单文件超过 ${quota.maxFileKb}KB` }, 400, corsHeaders);
+  }
 
   const storagePath = `projects/${auth.site.owner_id}/${slug}/${rel}`;
   const res = await fetch(storageUrl(env, storagePath), {

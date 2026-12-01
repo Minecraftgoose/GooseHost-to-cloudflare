@@ -29,6 +29,8 @@ export const RATE_LIMIT = {
   play_write:   { limit: 40, windowSec: 60 },
   play_comment: { limit: 20, windowSec: 60 },
   token_manage: { limit: 10, windowSec: 60 },
+  coin_checkin: { limit: 5,  windowSec: 60 },
+  coin_purchase: { limit: 5,  windowSec: 60 },
 };
 
 // wrangler.toml 里的 [[ratelimits]] 绑定名。同一 namespace 内不同 action 用

@@ -5,6 +5,7 @@ import { getUserId, isValidSlug } from '../utils/jwt.js';
 import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
+import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
 
 export async function handleUpdate(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
@@ -33,7 +34,7 @@ export async function handleUpdate(request, env, corsHeaders) {
 
     const { data: site, error: siteError } = await supabase
       .from('gh_site')
-      .select('owner_id, type')
+      .select(QUOTA_COLUMNS)
       .eq('name', actualSlug)
       .maybeSingle();
 
@@ -56,8 +57,10 @@ export async function handleUpdate(request, env, corsHeaders) {
       contentType = 'text/markdown; charset=utf-8';
     }
 
-    if (html.length > 500 * 1024) {
-      return jsonResp({ error: '内容超过 500KB' }, 400, corsHeaders);
+    const quota = quotaFor(site);
+    const content = isMd ? mdInput : htmlInput;
+    if (utf8Bytes(content) > quota.maxFileBytes) {
+      return jsonResp({ error: `内容超过 ${quota.maxFileKb}KB` }, 400, corsHeaders);
     }
 
     // 更新文件 - Markdown 用 md/<owner>/，HTML 用 sites/

@@ -9,6 +9,7 @@ import { getUserId } from '../utils/jwt.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
+import { QUOTA_COLUMNS, quotaFor } from '../utils/site-quota.js';
 
 export async function handleSiteFiles(request, env, corsHeaders, slug) {
   const userId = await getUserId(request, env);
@@ -20,7 +21,7 @@ export async function handleSiteFiles(request, env, corsHeaders, slug) {
     const supabase = makeSupabase(env);
     const { data: site, error: siteError } = await supabase
       .from('gh_site')
-      .select('owner_id, type, name, created_at, updated_at, visit_count')
+      .select(QUOTA_COLUMNS)
       .eq('name', actualSlug)
       .maybeSingle();
 
@@ -40,7 +41,7 @@ export async function handleSiteFiles(request, env, corsHeaders, slug) {
       files = [{ name: site.type === 'md' ? 'index.md' : 'index.html', size: null }];
     }
 
-    return jsonResp({ site, files }, 200, corsHeaders);
+    return jsonResp({ site, files, quota: quotaFor(site) }, 200, corsHeaders);
   } catch (err) {
     console.error('[site-files] failed:', actualSlug, err.message);
     return jsonResp({ error: err.message }, 500, corsHeaders);

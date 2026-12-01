@@ -61,7 +61,7 @@
     <!-- 全部用根绝对路径：本页会被 200 rewrite 到 /dashboard/deploy、/dashboard/mysite/xxx 等
          不同深度的 URL，相对路径会随地址栏变化而解析错。带 ?v= 的资源在 _headers 里长缓存，
          改内容时把版本号 +1 即可让浏览器拿新文件。 -->
-    <link rel="stylesheet" href="/dashboard/style.css?v=20261130c">
+    <link rel="stylesheet" href="/dashboard/style.css?v=20261201">
     <link rel="stylesheet" href="/dashboard/copilot.css?v=20261125">
     <link rel="stylesheet" href="/theme.css?v=20261125">
 </head>
@@ -331,7 +331,7 @@
                             </div>
                             <div class="form-hint">
                                 <i class="fas fa-info-circle"></i>
-                                压缩包内只支持代码/文本文件（html/css/js/md/json/svg/xml 等），单文件 ≤200KB，总共 ≤2MB，最多 50 个文件，需包含 index.html 或 index.md
+                                压缩包内只支持代码/文本文件，需包含 index.html 或 index.md。文件大小与数量由服务端按该站点额度判定：默认单文件 500KB、总量 2MB、30 个文件，扩容后自动放宽
                             </div>
                         </div>
                     </div>
@@ -377,6 +377,13 @@
                             <div class="gh-me-bio" id="meBio"></div>
                             <div class="gh-me-email" id="account-email"></div>
                         </div>
+                        <div class="gh-coin-row">
+                            <div class="gh-coin-balance">
+                                <i class="fas fa-coins" aria-hidden="true"></i>
+                                <span id="meCoinBalance">0</span> 鹅币 · 连签 <span id="meCoinStreak">0</span> 天
+                            </div>
+                            <button class="btn btn-sm gh-checkin-btn" id="meCheckinBtn" onclick="doCheckin()">签到</button>
+                        </div>
                         <div class="gh-me-links">
                             <button type="button" class="gh-me-link" onclick="navigateTo('settingsMe')">
                                 <i class="fas fa-id-card" aria-hidden="true"></i>
@@ -391,6 +398,16 @@
                             <button type="button" class="gh-me-link" onclick="navigateTo('settingsKeys')">
                                 <i class="fas fa-key" aria-hidden="true"></i>
                                 <span>API 密钥</span>
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="gh-me-link" onclick="navigateTo('shop')">
+                                <i class="fas fa-store" aria-hidden="true"></i>
+                                <span>鹅币商店</span>
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="gh-me-link" onclick="navigateTo('coins')">
+                                <i class="fas fa-receipt" aria-hidden="true"></i>
+                                <span>鹅币明细</span>
                                 <i class="fas fa-chevron-right" aria-hidden="true"></i>
                             </button>
                             <a class="gh-me-link" href="https://status.goose.cc.cd/" target="_blank" rel="noopener">
@@ -485,6 +502,43 @@
                         —— 第三方 GooseHost 管理界面，把上面创建的密钥粘贴进去即可查看和管理本站点的账号资源。
                         它只做管理，不提供托管能力，站点仍然存储和运行在 GooseHost 上。
                     </div>
+                </div>
+            </div>
+
+            <div class="page" id="page-shop">
+                <div class="page-header">
+                    <button class="btn gh-back-btn" onclick="navigateTo('me')"><i class="fas fa-arrow-left"></i> 返回我的</button>
+                    <h1 class="page-title">鹅币商店</h1>
+                    <p class="page-desc">当前余额 <span id="shopBalance">0</span> 鹅币 · 签到每天可领</p>
+                </div>
+                <div class="gh-sku-grid" id="skuGrid"><div class="loading">载入中…</div></div>
+                <div class="card gh-sub-card" id="skuBuyPanel" style="display:none; margin-top:1rem;">
+                    <div class="gh-sub-toolbar">
+                        <span>站点扩容</span>
+                        <span id="shopQuotaTag"></span>
+                    </div>
+                    <div class="gh-field">
+                        <label for="shopSite">选择站点</label>
+                        <select id="shopSite" class="gh-input"></select>
+                    </div>
+                    <div class="gh-field">
+                        <label for="shopAddMb">本次再加几 MB</label>
+                        <input id="shopAddMb" class="gh-input" type="number" min="1" max="18" value="1">
+                    </div>
+                    <div class="gh-shop-preview" id="shopPreview"></div>
+                    <button class="btn btn-primary gh-save-btn" id="shopBuyBtn" onclick="doPurchase()">确认购买</button>
+                </div>
+            </div>
+
+            <div class="page" id="page-coins">
+                <div class="page-header">
+                    <button class="btn gh-back-btn" onclick="navigateTo('me')"><i class="fas fa-arrow-left"></i> 返回我的</button>
+                    <h1 class="page-title">鹅币明细</h1>
+                    <p class="page-desc">签到与购买记录</p>
+                </div>
+                <div class="card gh-sub-card">
+                    <div class="gh-coin-summary" id="coinSummary"></div>
+                    <div id="coinLedger"><div class="loading">载入中…</div></div>
                 </div>
             </div>
 
@@ -594,7 +648,7 @@
                 <input type="hidden" id="projFilePath">
                 <textarea id="projFileContent" placeholder="文件内容..." style="font-family: Consolas, 'Courier New', monospace; font-size: 0.85rem; line-height: 1.6; padding: 12px; width: 100%; background: rgba(0,0,0,0.35); border: 1px solid rgba(2,255,142,0.2); border-radius: 6px; color:var(--gh-fg); resize: vertical;"></textarea>
                 <div id="projFileHint" style="flex:none; margin-top: 0.5rem; font-size: 0.78rem; color: var(--gh-fg-3); display: flex; align-items: center; gap: 0.3rem;">
-                    <i class="fas fa-info-circle"></i> 保存将覆盖原文件，单文件上限 200KB
+                    <i class="fas fa-info-circle"></i> 保存将覆盖原文件，上限由服务端按站点额度判定
                 </div>
             </div>
             <div class="modal-footer">
@@ -666,7 +720,7 @@
 
     <script type="module" src="/squircle.js?v=20261125"></script>
     <script src="/auth-session.js?v=20261125"></script>
-    <script src="/dashboard/app.js?v=20261130c"></script>
+    <script src="/dashboard/app.js?v=20261201"></script>
     <!-- showcase.js 是加图时唯一要动的文件，故意不带版本号：
          _headers 对它用 must-revalidate，改完刷新就生效，不用同步改 index.html。 -->
     <script src="/dashboard/showcase.js"></script>

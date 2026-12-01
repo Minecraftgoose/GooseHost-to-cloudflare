@@ -8,6 +8,8 @@ import { getPublicBaseUrl } from '../utils/site-url.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { runInBackground } from '../utils/request-context.js';
 import { notFound } from './serve.js';
+import { QUOTA_COLUMNS, quotaFor, zipB64Limit } from '../utils/site-quota.js';
+import { listAllFileItems, removePaths } from '../utils/storage-cleanup.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -58,25 +60,6 @@ const MIME = {
   wasm: 'application/wasm',
 };
 
-// 防爆限制：上传循环里每个文件一次 PUT，Workers 单次请求的子请求有上限。
-// 30 个 PUT + 失败回滚的 1 次批量 remove + 删记录 1 次 + 前置校验，留足余量。
-const MAX_FILES = 30;
-const MAX_FILE_SIZE = 200 * 1024;      // 单文件 200KB
-const MAX_TOTAL = 2 * 1024 * 1024;     // 总 2MB
-const MAX_ZIP_B64 = 3 * 1024 * 1024;   // base64 后 zip 上限，约 2.2MB 原始
-
-function b64ToBytes(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function isSafePath(p) {
-  if (!p || p.startsWith('/') || p.includes('\\')) return false;
-  return !p.split('/').includes('..');
-}
-
 export async function handleCreateProject(request, env, corsHeaders, body, userId) {
   const slugInput = (body?.slug || '').trim().replace(/^md\//, '');
   if (!isValidSlug(slugInput)) {
@@ -91,68 +74,86 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
   } catch {
     return jsonResp({ error: 'zip 数据解码失败' }, 400, corsHeaders);
   }
-  if (zipData.length > MAX_ZIP_B64) {
-    return jsonResp({ error: '压缩包过大（超过约 2MB）' }, 400, corsHeaders);
-  }
 
-  let files;
-  try {
-    files = unzipSync(zipData);
-  } catch {
-    return jsonResp({ error: 'zip 解压失败，请确认是有效的 zip 文件' }, 400, corsHeaders);
-  }
-
-  // ---- 校验 ----
-  const entries = Object.entries(files);
-  if (!entries.length) return jsonResp({ error: '压缩包为空' }, 400, corsHeaders);
-
-  const toUpload = [];
-  let total = 0;
-  let hasIndex = false;
-
-  for (const [path, data] of entries) {
-    if (data.length === 0) continue; 
-    if (!isSafePath(path)) {
-      return jsonResp({ error: `非法路径: ${path}` }, 400, corsHeaders);
-    }
-    const dot = path.lastIndexOf('.');
-    const ext = dot === -1 ? '' : path.slice(dot + 1).toLowerCase();
-    if (!ALLOWED_EXTS.has(ext)) {
-      return jsonResp({ error: `不允许的文件类型: ${path}（仅支持代码/文本文件）` }, 400, corsHeaders);
-    }
-    if (data.length > MAX_FILE_SIZE) {
-      return jsonResp({ error: `单文件超过 200KB: ${path}` }, 400, corsHeaders);
-    }
-    if (toUpload.length >= MAX_FILES) {
-      return jsonResp({ error: `文件数量超过 ${MAX_FILES} 个` }, 400, corsHeaders);
-    }
-    total += data.length;
-    if (total > MAX_TOTAL) {
-      return jsonResp({ error: '解压后总大小超过 2MB' }, 400, corsHeaders);
-    }
-    if (path === 'index.html' || path === 'index.md') hasIndex = true;
-    toUpload.push([path, data]);
-  }
-
-  if (!hasIndex) {
-    return jsonResp({ error: '压缩包内需要有 index.html 或 index.md 作为入口' }, 400, corsHeaders);
-  }
-
+  let quota;
   try {
     const supabase = makeSupabase(env);
+    const { data: existing } = await supabase.from('gh_site')
+      .select(QUOTA_COLUMNS).eq('name', slugInput).maybeSingle();
+    if (existing && (existing.owner_id !== userId || existing.type !== 'project')) {
+      return jsonResp({ error: '该站点名称已被占用' }, 409, corsHeaders);
+    }
+    quota = quotaFor(existing || { type: 'project' });
+    if (zipData.length > zipB64Limit(quota)) {
+      return jsonResp({ error: `压缩包过大（超过 ${quota.totalMb}MB 额度）` }, 400, corsHeaders);
+    }
 
-    const { data: existing } = await supabase.from('gh_site').select('id').eq('name', slugInput).maybeSingle();
-    if (existing) return jsonResp({ error: '该站点名称已被占用' }, 409, corsHeaders);
+    let files;
+    try {
+      files = unzipSync(zipData);
+    } catch {
+      return jsonResp({ error: 'zip 解压失败，请确认是有效的 zip 文件' }, 400, corsHeaders);
+    }
 
-    const ip = getClientIP(request);
-    const { data: site, error: siteError } = await supabase.from('gh_site').insert({
-      name: slugInput,
-      type: 'project',
-      owner_id: userId,
-      ip_address: ip
-    }).select().single();
-    if (siteError || !site) {
-      return jsonResp({ error: siteError?.message || '创建站点失败' }, 500, corsHeaders);
+    const entries = Object.entries(files);
+    if (!entries.length) return jsonResp({ error: '压缩包为空' }, 400, corsHeaders);
+
+    const toUpload = [];
+    let total = 0;
+    let hasIndex = false;
+
+    for (const [path, data] of entries) {
+      if (data.length === 0) continue;
+      if (!isSafePath(path)) {
+        return jsonResp({ error: `非法路径: ${path}` }, 400, corsHeaders);
+      }
+      const dot = path.lastIndexOf('.');
+      const ext = dot === -1 ? '' : path.slice(dot + 1).toLowerCase();
+      if (!ALLOWED_EXTS.has(ext)) {
+        return jsonResp({ error: `不允许的文件类型: ${path}（仅支持代码/文本文件）` }, 400, corsHeaders);
+      }
+      if (data.length > quota.maxFileBytes) {
+        return jsonResp({ error: `单文件超过 ${quota.maxFileKb}KB: ${path}` }, 400, corsHeaders);
+      }
+      if (toUpload.length >= quota.maxFiles) {
+        return jsonResp({ error: `文件数量超过 ${quota.maxFiles} 个` }, 400, corsHeaders);
+      }
+      total += data.length;
+      if (total > quota.totalBytes) {
+        return jsonResp({ error: `解压后总大小超过 ${quota.totalMb}MB` }, 400, corsHeaders);
+      }
+      if (path === 'index.html' || path === 'index.md') hasIndex = true;
+      toUpload.push([path, data]);
+    }
+
+    if (!hasIndex) {
+      return jsonResp({ error: '压缩包内需要有 index.html 或 index.md 作为入口' }, 400, corsHeaders);
+    }
+
+    const overwrite = !!existing;
+    const prefix = `${userId}/${slugInput}/`;
+    let oldItems = [];
+    if (overwrite) {
+      try {
+        oldItems = await listAllFileItems(env, 'projects', prefix);
+      } catch (err) {
+        console.warn('[project] 旧文件列表读取失败，本次覆盖不清理差集', err?.message);
+      }
+    }
+
+    let site = existing;
+    if (!overwrite) {
+      const ip = getClientIP(request);
+      const { data: created, error: siteError } = await supabase.from('gh_site').insert({
+        name: slugInput,
+        type: 'project',
+        owner_id: userId,
+        ip_address: ip
+      }).select().single();
+      if (siteError || !created) {
+        return jsonResp({ error: siteError?.message || '创建站点失败' }, 500, corsHeaders);
+      }
+      site = created;
     }
 
     const uploaded = [];
@@ -168,20 +169,35 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
         body: data,
       });
       if (!res.ok) {
-        const written = uploaded.map(u => `projects/${userId}/${slugInput}/${u}`);
-        if (written.length) {
-          await supabase.storage.from('projects').remove(written).catch(() => {});
+        if (!overwrite) {
+          const written = uploaded.map(u => `projects/${userId}/${slugInput}/${u}`);
+          if (written.length) {
+            await supabase.storage.from('projects').remove(written).catch(() => {});
+          }
+          await supabase.from('gh_site').delete().eq('id', site.id);
         }
-        await supabase.from('gh_site').delete().eq('id', site.id);
         return jsonResp({ error: '文件上传失败，请稍后重试' }, 500, corsHeaders);
       }
       uploaded.push(path);
+    }
+
+    if (overwrite) {
+      const keep = new Set(toUpload.map(([path]) => prefix + path));
+      const stale = oldItems.map(i => i.path).filter(pth => !keep.has(pth));
+      if (stale.length) {
+        const cleanErr = await removePaths(supabase, 'projects', stale);
+        if (cleanErr) console.warn('[project] 旧文件清理失败', cleanErr.message);
+      }
+      await supabase.from('gh_site')
+        .update({ updated_at: new Date().toISOString() })
+        .eq('id', existing.id);
     }
 
     return jsonResp({
       success: true,
       name: slugInput,
       type: 'project',
+      overwritten: overwrite,
       url: `${getPublicBaseUrl(env)}/p/${slugInput}`
     }, 200, corsHeaders);
   } catch (err) {

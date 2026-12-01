@@ -75,6 +75,12 @@ import {
 } from './play/index.js';
 
 // ===== Workers Entry =====
+import {
+  handleCoinSkus, handleCoinAccount, handleCoinCheckin,
+  handleCoinQuota, handleCoinPurchase,
+  handleAdminCoins, handleAdminCoinAdjust
+} from './coins.js';
+
 function makeHandler(inner) {
   return async (request, env, ctx) => {
     // 绑定执行上下文：让「访问计数」等非关键写操作可在响应后完成，
@@ -173,6 +179,32 @@ export default {
     // PUT /api/me - 更新当前用户昵称
     if (url.pathname === '/api/me' && method === 'PUT') {
       return await handleUpdateMe(request, env, corsHeaders);
+    }
+
+    // GET /api/coins/skus - 商品墙
+    if (url.pathname === '/api/coins/skus' && method === 'GET') {
+      return await handleCoinSkus(request, env, corsHeaders);
+    }
+
+    // GET /api/coins - 余额与流水
+    if (url.pathname === '/api/coins' && method === 'GET') {
+      return await handleCoinAccount(request, env, corsHeaders);
+    }
+
+    // POST /api/coins/checkin - 每日签到
+    if (url.pathname === '/api/coins/checkin' && method === 'POST') {
+      return await handleCoinCheckin(request, env, corsHeaders);
+    }
+
+    // GET /api/coins/quota/:slug - 站点额度
+    if (pathParts[0] === 'api' && pathParts[1] === 'coins' && pathParts[2] === 'quota'
+        && pathParts[3] && method === 'GET') {
+      return await handleCoinQuota(request, env, corsHeaders, pathParts[3]);
+    }
+
+    // POST /api/coins/purchase - 购买扩容
+    if (url.pathname === '/api/coins/purchase' && method === 'POST') {
+      return await handleCoinPurchase(request, env, corsHeaders);
     }
 
     // === API Key 管理（需登录会话，不接受用 Key 自我增殖） ===
@@ -312,6 +344,16 @@ export default {
     }
 
     // === 管理员路由 ===
+
+    // GET /api/admin/coins - 鹅币流水
+    if (url.pathname === '/api/admin/coins' && method === 'GET') {
+      return await handleAdminCoins(request, env, corsHeaders);
+    }
+
+    // POST /api/admin/coins/adjust - 调账
+    if (url.pathname === '/api/admin/coins/adjust' && method === 'POST') {
+      return await handleAdminCoinAdjust(request, env, corsHeaders);
+    }
     // 只读管理员的统一闸门已在上方「需要认证的路由」之前执行，此处无需重复判断。
 
     // GET /api/admin/stats - 统计信息
