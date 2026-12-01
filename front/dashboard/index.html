@@ -61,7 +61,7 @@
     <!-- 全部用根绝对路径：本页会被 200 rewrite 到 /dashboard/deploy、/dashboard/mysite/xxx 等
          不同深度的 URL，相对路径会随地址栏变化而解析错。带 ?v= 的资源在 _headers 里长缓存，
          改内容时把版本号 +1 即可让浏览器拿新文件。 -->
-    <link rel="stylesheet" href="/dashboard/style.css?v=20261130">
+    <link rel="stylesheet" href="/dashboard/style.css?v=20261130c">
     <link rel="stylesheet" href="/dashboard/copilot.css?v=20261125">
     <link rel="stylesheet" href="/theme.css?v=20261125">
 </head>
@@ -71,9 +71,6 @@
             <path class="infinity-path" d="M 50,50 C 50,20 80,20 100,50 C 120,80 150,80 150,50 C 150,20 120,20 100,50 C 80,80 50,80 50,50 Z" />
         </svg>
         <img src="/logo.svg" class="splash-logo" alt="GooseHost">
-    </div>
-    <div class="welcome-screen" id="welcomeScreen">
-        <div class="welcome-text" id="welcomeText"></div>
     </div>
     <div id="bgLayer" class="bg-layer"></div>
     <!-- 底部悬浮 tab 栏 -->
@@ -369,153 +366,124 @@
             <div class="page" id="page-me">
                 <div class="page-header">
                     <h1 class="page-title tw-target" data-tw="我的"></h1>
-                    <p class="page-desc tw-target" data-tw="偏好、账户与服务状态"></p>
+                    <p class="page-desc tw-target" data-tw="个人资料、账号与密钥"></p>
                 </div>
 
-                
-                
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title"><i class="fas fa-code"></i> 设置</div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <div class="setting-title">显示欢迎动画</div>
-                            <div class="setting-desc">开屏后展示全屏欢迎语</div>
+                <div class="gh-me-hero">
+                    <div class="gh-me-avatar" id="meAvatar"><span id="meAvatarFallback">鹅</span></div>
+                    <div class="card gh-me-card">
+                        <div class="gh-me-id">
+                            <div class="gh-me-nick" id="meNickname">-</div>
+                            <div class="gh-me-bio" id="meBio"></div>
+                            <div class="gh-me-email" id="account-email"></div>
                         </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="toggle-welcome" onchange="savePreferences()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-
-                </div>
-                
-                
-                
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title"><i class="fas fa-database"></i> 本地存储</div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <div class="setting-title">清除本地数据</div>
-                            <div class="setting-desc">删除所有保存在本地的数据</div>
-                        </div>
-                        <button class="btn btn-danger btn-sm" onclick="clearLocalData()">
-                            <i class="fas fa-trash"></i> 清除
-                        </button>
-                    </div>
-                </div>
-            
-
-
-                
-                
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title"><i class="fas fa-user"></i> 账户信息</div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <div class="setting-title">昵称</div>
-                            <div class="setting-desc" id="account-nickname">-</div>
-                        </div>
-                        <button class="btn btn-sm" onclick="editNickname()" style="border:1px solid var(--border-focus); background:transparent; color:var(--accent);">
-                            <i class="fas fa-edit"></i> 修改
-                        </button>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <div class="setting-title">登录邮箱</div>
-                            <div class="setting-desc" id="account-email">-</div>
+                        <div class="gh-me-links">
+                            <button type="button" class="gh-me-link" onclick="navigateTo('settingsMe')">
+                                <i class="fas fa-id-card" aria-hidden="true"></i>
+                                <span>个人资料设置</span>
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="gh-me-link" onclick="navigateTo('settingsSafe')">
+                                <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                                <span>账号安全设置</span>
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="gh-me-link" onclick="navigateTo('settingsKeys')">
+                                <i class="fas fa-key" aria-hidden="true"></i>
+                                <span>API 密钥</span>
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                            <a class="gh-me-link" href="https://status.goose.cc.cd/" target="_blank" rel="noopener">
+                                <i class="fas fa-server" aria-hidden="true"></i>
+                                <span>系统状态</span>
+                                <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                            </a>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <!-- ===== API 密钥 ===== -->
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">
-                            <i class="fas fa-key"></i> API 密钥
-                            <span id="tokenCount" style="margin-left:0.5rem; font-size:0.72rem; color:var(--gh-fg-3); font-weight:400;">0 / 20</span>
+            <div class="page" id="page-settingsMe">
+                <div class="page-header">
+                    <button class="btn gh-back-btn" onclick="navigateTo('me')"><i class="fas fa-arrow-left"></i> 返回我的</button>
+                    <h1 class="page-title">个人资料设置</h1>
+                    <p class="page-desc">昵称、头像与简介会同步到广场</p>
+                </div>
+                <div class="card gh-sub-card">
+                    <div class="gh-field">
+                        <label for="pfNickname">昵称</label>
+                        <input id="pfNickname" class="gh-input" maxlength="20" placeholder="2-20 个字符">
+                    </div>
+                    <div class="gh-field">
+                        <label for="pfAvatar">头像 URL</label>
+                        <input id="pfAvatar" class="gh-input" placeholder="https://… 图片直链">
+                        <div class="gh-avatar-preview">
+                            <img id="pfAvatarPreview" alt="头像预览">
+                            <span id="pfAvatarFallback" class="gh-avatar-fallback">?</span>
                         </div>
+                    </div>
+                    <div class="gh-field">
+                        <label for="pfBio">简介</label>
+                        <textarea id="pfBio" class="gh-input gh-textarea" maxlength="200" placeholder="一句话介绍自己（可留空）"></textarea>
+                    </div>
+                    <div class="gh-field">
+                        <label for="pfEmail">登录邮箱</label>
+                        <input id="pfEmail" class="gh-input" readonly>
+                    </div>
+                    <button class="btn btn-primary gh-save-btn" id="meSaveBtn" onclick="saveMeProfile()">
+                        <i class="fas fa-save"></i> 保存资料
+                    </button>
+                </div>
+            </div>
+
+            <div class="page" id="page-settingsSafe">
+                <div class="page-header">
+                    <button class="btn gh-back-btn" onclick="navigateTo('me')"><i class="fas fa-arrow-left"></i> 返回我的</button>
+                    <h1 class="page-title">账号安全设置</h1>
+                    <p class="page-desc">登录状态与账号存续</p>
+                </div>
+                <div class="card gh-sub-card">
+                    <div class="gh-action-row">
+                        <div class="gh-action-info">
+                            <div class="gh-action-title">退出登录</div>
+                            <div class="gh-action-desc">清除登录状态，返回登录页</div>
+                        </div>
+                        <button class="btn btn-danger" onclick="logout()"><i class="fas fa-sign-out-alt"></i> 退出登录</button>
+                    </div>
+                    <div class="gh-action-row">
+                        <div class="gh-action-info">
+                            <div class="gh-action-title">注销账号</div>
+                            <div class="gh-action-desc">删除全部站点与文件，且不可恢复</div>
+                        </div>
+                        <button class="btn btn-danger" onclick="confirmDeleteAccount()"><i class="fas fa-user-slash"></i> 注销账号</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="page-settingsKeys">
+                <div class="page-header">
+                    <button class="btn gh-back-btn" onclick="navigateTo('me')"><i class="fas fa-arrow-left"></i> 返回我的</button>
+                    <h1 class="page-title">API 密钥</h1>
+                    <p class="page-desc">用于 CLI 与脚本调用</p>
+                </div>
+                <div class="card gh-sub-card">
+                    <div class="gh-sub-toolbar">
+                        <span id="tokenCount">0 / 20</span>
                         <button class="btn btn-sm" id="createTokenBtn" onclick="showCreateTokenModal()" style="border:1px solid var(--border-focus); background:transparent; color:var(--accent);">
                             <i class="fas fa-plus"></i> 新建密钥
                         </button>
                     </div>
-
-                    <div class="setting-item" style="align-items:flex-start; border:none; padding-top:0.25rem;">
-                        <div class="setting-info">
-                            <div class="setting-title">用于 CLI 与脚本调用</div>
-                            <div class="setting-desc">
-                                长期有效、不会因登录会话刷新而失效，适合命令行工具与自动化脚本。
-                                密钥仅创建时显示一次，请妥善保存；泄露后可随时吊销。
-                            </div>
-                        </div>
+                    <div class="gh-sub-note">
+                        长期有效、不会因登录会话刷新而失效，适合命令行工具与自动化脚本。
+                        密钥仅创建时显示一次，请妥善保存；泄露后可随时吊销。
                     </div>
-
-                    <div id="tokenList" style="margin-top:0.5rem;">
+                    <div id="tokenList">
                         <div class="loading"><i class="fas fa-spinner fa-spin"></i> 加载中…</div>
                     </div>
-
-                    <!-- ===== 推荐的第三方应用 ===== -->
-                    <div class="setting-item" style="align-items:flex-start; border-top:1px solid var(--border); margin-top:0.5rem; padding-top:0.9rem;">
-                        <div class="setting-info">
-                            <div class="setting-title">推荐的第三方应用</div>
-                            <div class="setting-desc">
-                                <a href="https://gscel.longmoon.top/" target="_blank" rel="noopener" style="color:var(--accent); text-decoration:none; font-weight:600;">Goosecel</a>
-                                —— 第三方 GooseHost 管理界面，把上面创建的密钥粘贴进去即可查看和管理本站点的账号资源。
-                                它只做管理，不提供托管能力，站点仍然存储和运行在 GooseHost 上。
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title"><i class="fas fa-sign-out-alt"></i> 退出登录</div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <div class="setting-title">退出当前账户</div>
-                            <div class="setting-desc">清除登录状态,返回登录页面</div>
-                        </div>
-                        <button class="btn btn-danger" onclick="logout()">
-                            <i class="fas fa-sign-out-alt"></i> 退出登录
-                        </button>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title"><i class="fas fa-user-slash"></i> 注销账号</div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <div class="setting-title">永久删除账户</div>
-                            <div class="setting-desc">将删除你的全部站点与文件，且不可恢复</div>
-                        </div>
-                        <button class="btn btn-danger" onclick="confirmDeleteAccount()">
-                            <i class="fas fa-user-slash"></i> 注销账号
-                        </button>
-                    </div>
-                </div>
-            
-
-
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title"><i class="fas fa-server"></i> 系统状态</div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <div class="setting-title">服务运行状态</div>
-                            <div class="setting-desc">查看 API、部署与 CDN 的实时可用性</div>
-                        </div>
-                        <a class="btn btn-sm" href="https://status.goose.cc.cd/" target="_blank" rel="noopener" style="border:1px solid var(--border-focus); background:transparent; color:var(--accent);">
-                            <i class="fas fa-arrow-up-right-from-square"></i> 查看
-                        </a>
+                    <div class="gh-sub-note gh-sub-note-last">
+                        <a href="https://gscel.longmoon.top/" target="_blank" rel="noopener" style="color:var(--accent); text-decoration:none; font-weight:600;">Goosecel</a>
+                        —— 第三方 GooseHost 管理界面，把上面创建的密钥粘贴进去即可查看和管理本站点的账号资源。
+                        它只做管理，不提供托管能力，站点仍然存储和运行在 GooseHost 上。
                     </div>
                 </div>
             </div>
@@ -698,7 +666,7 @@
 
     <script type="module" src="/squircle.js?v=20261125"></script>
     <script src="/auth-session.js?v=20261125"></script>
-    <script src="/dashboard/app.js?v=20261130"></script>
+    <script src="/dashboard/app.js?v=20261130c"></script>
     <!-- showcase.js 是加图时唯一要动的文件，故意不带版本号：
          _headers 对它用 must-revalidate，改完刷新就生效，不用同步改 index.html。 -->
     <script src="/dashboard/showcase.js"></script>

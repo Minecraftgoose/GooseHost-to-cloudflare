@@ -17,40 +17,10 @@
         }
 
         document.getElementById('account-email').textContent = user?.email || '';
-        document.getElementById('account-nickname').textContent =
+        document.getElementById('pfEmail').value = user?.email || '';
+        document.getElementById('meNickname').textContent =
             (user?.raw_user_meta_data && user.raw_user_meta_data.nickname) || '未设置';
-        refreshNickname();
-
-        loadPreferences();
-
-        function loadPreferences() {
-            const prefs = JSON.parse(localStorage.getItem('preferences') || '{}');
-            document.getElementById('toggle-welcome').checked = (prefs.showWelcome !== false);
-        }
-
-        function savePreferences() {
-            const prefs = {
-                showWelcome: document.getElementById('toggle-welcome').checked
-            };
-            localStorage.setItem('preferences', JSON.stringify(prefs));
-            showToast('设置已保存');
-        }
-
-        function clearLocalData() {
-            (async () => {
-                const confirmed = await showConfirm('清除数据', '确定要清除所有本地数据吗?');
-                if (!confirmed) return;
-                const keys = ['preferences'];
-                keys.forEach(k => localStorage.removeItem(k));
-                for (let i = localStorage.length - 1; i >= 0; i--) {
-                    const key = localStorage.key(i);
-                    if (key && key.startsWith('activities_')) {
-                        localStorage.removeItem(key);
-                    }
-                }
-                showToast('本地数据已清除');
-            })();
-        }
+        refreshProfile();
 
         const ROUTES = {
             overview: '/dashboard',
@@ -60,7 +30,10 @@
             account: '/dashboard/account',
             copilot: '/dashboard/copilot',
             playground: '/dashboard/playground',
-            me: '/dashboard/me'
+            me: '/dashboard/me',
+            settingsMe: '/dashboard/settings/me',
+            settingsSafe: '/dashboard/settings/safe',
+            settingsKeys: '/dashboard/settings/apikeys'
         };
         let currentPage = 'overview';
 
@@ -109,7 +82,8 @@
 
             if (page === 'playground') loadPlayFrame();
             if (page === 'sites') loadSites();
-            if (page === 'me') loadTokens();
+            if (page === 'me' || page === 'settingsMe') loadMeProfile();
+            if (page === 'settingsKeys') loadTokens();
             if (page === 'deploy') updateEditorVisibility();
 
             const tabKey = updateTabbar(page);
@@ -128,7 +102,7 @@
         function parseRoute() {
             const raw = location.pathname.replace(/\/+$/, '');
             if (raw === '/dashboard' || raw.endsWith('/dashboard.html')) return navigateTo('overview');
-            const m = raw.match(/^\/dashboard\/(deploy|mysite|settings|account|preferences|overview|copilot|playground|me)(?:\/(.+))?$/);
+            const m = raw.match(/^\/dashboard\/(settings\/me|settings\/safe|settings\/apikeys|deploy|mysite|settings|account|preferences|overview|copilot|playground|me)(?:\/(.+))?$/);
             if (m) {
                 const seg = m[1];
                 const slug = m[2] ? decodeURIComponent(m[2]) : null;
@@ -136,7 +110,7 @@
                     showSiteDetail(slug);
                     return;
                 }
-                const map = { deploy: 'deploy', mysite: 'sites', settings: 'me', preferences: 'me', account: 'me', overview: 'overview', copilot: 'copilot', playground: 'playground', me: 'me' };
+                const map = { 'settings/me': 'settingsMe', 'settings/safe': 'settingsSafe', 'settings/apikeys': 'settingsKeys', deploy: 'deploy', mysite: 'sites', settings: 'me', preferences: 'me', account: 'me', overview: 'overview', copilot: 'copilot', playground: 'playground', me: 'me' };
                 return navigateTo(map[seg]);
             }
             return navigateTo('overview');
@@ -184,7 +158,7 @@
         function tabKeyFor(page) {
             if (page === 'overview' || page === 'deploy') return 'home';
             if (page === 'sites' || page === 'detail') return 'sites';
-            if (page === 'me' || page === 'preferences' || page === 'account') return 'me';
+            if (['me', 'preferences', 'account', 'settingsMe', 'settingsSafe', 'settingsKeys'].includes(page)) return 'me';
             return page;
         }
 
@@ -461,56 +435,129 @@
             }
         }
 
-        async function refreshNickname() {
+        function safeAvatarUrl(v) {
+            if (!v) return '';
+            try {
+                const u = new URL(v, location.href);
+                return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+            } catch { return ''; }
+        }
+
+        function renderMeAvatar(src, nick) {
+            const box = document.getElementById('meAvatar');
+            if (!box) return;
+            const url = safeAvatarUrl(src);
+            const fallback = (nick || '鹅').trim().charAt(0) || '鹅';
+            box.innerHTML = '';
+            if (url) {
+                const img = document.createElement('img');
+                img.src = url;
+                img.alt = nick || '头像';
+                img.className = 'gh-me-avatar-img';
+                img.onerror = () => {
+                    const span = document.createElement('span');
+                    span.id = 'meAvatarFallback';
+                    span.textContent = fallback;
+                    box.replaceChildren(span);
+                };
+                box.appendChild(img);
+            } else {
+                const span = document.createElement('span');
+                span.id = 'meAvatarFallback';
+                span.textContent = fallback;
+                box.appendChild(span);
+            }
+        }
+
+        function updateAvatarPreview() {
+            const inp = document.getElementById('pfAvatar');
+            const img = document.getElementById('pfAvatarPreview');
+            const fb = document.getElementById('pfAvatarFallback');
+            if (!inp || !img || !fb) return;
+            const url = safeAvatarUrl(inp.value.trim());
+            if (url) {
+                img.src = url;
+                img.style.display = 'block';
+                fb.style.display = 'none';
+            } else {
+                img.removeAttribute('src');
+                img.style.display = 'none';
+                fb.style.display = 'flex';
+            }
+        }
+
+        function applyProfile(data) {
+            const nick = data.nickname || '未设置';
+            const email = data.email || (user && user.email) || '';
+            const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            const val = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+            set('meNickname', nick);
+            set('meBio', data.bio || '');
+            set('account-email', email);
+            val('pfEmail', email);
+            val('pfNickname', data.nickname || '');
+            val('pfAvatar', data.avatar_url || '');
+            val('pfBio', data.bio || '');
+            updateAvatarPreview();
+            renderMeAvatar(data.avatar_url, nick);
+        }
+
+        async function refreshProfile() {
             try {
                 const res = await apiFetch(API_URL + '/api/me', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (res.ok) {
-                    const data = await res.json();
-                    const nick = data.nickname || '未设置';
-                    document.getElementById('account-nickname').textContent = nick;
-                    if (user) {
-                        user.raw_user_meta_data = user.raw_user_meta_data || {};
-                        user.raw_user_meta_data.nickname = data.nickname || '';
-                        localStorage.setItem('sb_user', JSON.stringify(user));
-                    }
+                if (!res.ok) return;
+                const data = await res.json();
+                applyProfile(data);
+                if (user) {
+                    user.raw_user_meta_data = user.raw_user_meta_data || {};
+                    user.raw_user_meta_data.nickname = data.nickname || '';
+                    localStorage.setItem('sb_user', JSON.stringify(user));
                 }
             } catch {  }
         }
 
-        async function editNickname() {
-            const current = document.getElementById('account-nickname').textContent;
-            const val = prompt('修改昵称（2-20 个字符，支持中英文、数字、下划线、空格和连字符）',
-                current === '未设置' ? '' : current);
-            if (val === null) return;
-            const nickname = val.trim();
-            if (!nickname) { showToast('昵称不能为空', 'error'); return; }
-            if (nickname.length < 2 || nickname.length > 20) { showToast('昵称长度需为 2-20 个字符', 'error'); return; }
-            if (!/^[一-龥a-zA-Z0-9_ \-]+$/.test(nickname)) { showToast('昵称含非法字符', 'error'); return; }
+        async function loadMeProfile() {
+            try {
+                const res = await apiFetch(API_URL + '/api/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) applyProfile(await res.json());
+            } catch {  }
+        }
 
+        async function saveMeProfile() {
+            const nickname = (document.getElementById('pfNickname').value || '').trim();
+            const avatar_url = (document.getElementById('pfAvatar').value || '').trim();
+            const bio = (document.getElementById('pfBio').value || '').trim();
+            if (nickname.length < 2 || nickname.length > 20) { showToast('昵称长度需为 2-20 个字符', 'error'); return; }
+            if (avatar_url && !/^https?:\/\/\S+$/i.test(avatar_url)) { showToast('头像需为 http(s) 图片链接', 'error'); return; }
+            const btn = document.getElementById('meSaveBtn');
+            btn.disabled = true;
             try {
                 const res = await apiFetch(API_URL + '/api/me', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({ nickname })
+                    body: JSON.stringify({ nickname, avatar_url, bio })
                 });
-                const data = await res.json();
-                if (res.ok) {
-                    document.getElementById('account-nickname').textContent = data.nickname;
-                    if (user) {
-                        user.raw_user_meta_data = user.raw_user_meta_data || {};
-                        user.raw_user_meta_data.nickname = data.nickname;
-                        localStorage.setItem('sb_user', JSON.stringify(user));
-                    }
-                    showToast('昵称已更新');
-                } else {
-                    showToast(data.error || '更新失败', 'error');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) { showToast(data.error || '保存失败', 'error'); return; }
+                applyProfile(data);
+                if (user) {
+                    user.raw_user_meta_data = user.raw_user_meta_data || {};
+                    user.raw_user_meta_data.nickname = data.nickname || '';
+                    localStorage.setItem('sb_user', JSON.stringify(user));
                 }
-            } catch {
-                showToast('网络错误', 'error');
-            }
+                showToast('资料已保存');
+            } catch { showToast('网络错误', 'error'); }
+            finally { btn.disabled = false; }
         }
+
+        (function bindAvatarPreview() {
+            const a = document.getElementById('pfAvatar');
+            if (a) a.addEventListener('input', updateAvatarPreview);
+        })();
 
         const fileInput = document.getElementById('fileInput');
         const mdFileInput = document.getElementById('mdFileInput');
@@ -1546,40 +1593,6 @@
                 }, speed);
             });
         }
-        function welcomeTypewriter(el, nick) {
-            return new Promise(resolve => {
-                el.textContent = '';
-                el.classList.add('typing');
-                const parts = nick
-                    ? [{ t: 'Hi！', cls: '' }, { t: nick, cls: 'accent' }, { t: '，欢迎回来。', cls: '' }]
-                    : [{ t: 'Hi！欢迎回来。', cls: '' }];
-                let pi = 0, ci = 0;
-                let currentSpan = document.createElement('span');
-                el.appendChild(currentSpan);
-                function step() {
-                    if (pi >= parts.length) {
-                        el.classList.remove('typing');
-                        resolve();
-                        return;
-                    }
-                    const part = parts[pi];
-                    if (ci === 0 && part.cls) currentSpan.className = part.cls;
-                    if (ci < part.t.length) {
-                        currentSpan.textContent += part.t.charAt(ci++);
-                        setTimeout(step, 55);
-                    } else {
-                        pi++;
-                        ci = 0;
-                        if (pi < parts.length) {
-                            currentSpan = document.createElement('span');
-                            el.appendChild(currentSpan);
-                        }
-                        step();
-                    }
-                }
-                step();
-            });
-        }
         function getTwTargets(pageId) {
             const page = document.getElementById('page-' + pageId);
             if (!page) return [];
@@ -1599,37 +1612,8 @@
             const splash = document.getElementById('splashScreen');
             if (splash) splash.remove();
             document.body.classList.remove('splash-active');
-
-            const welcome = document.getElementById('welcomeScreen');
-            const welcomeText = document.getElementById('welcomeText');
-            let showWelcome = true;
-            try {
-                const p = JSON.parse(localStorage.getItem('preferences') || '{}');
-                showWelcome = p.showWelcome !== false;
-            } catch (e) {}
-
-            if (welcome && welcomeText && showWelcome) {
-                getTwTargets('overview').forEach(el => { el.textContent = ''; });
-
-                const nickEl = document.getElementById('account-nickname');
-                const nick = (nickEl && nickEl.textContent && nickEl.textContent !== '未设置') ? nickEl.textContent : '';
-
-                welcome.classList.add('show');
-                welcomeTypewriter(welcomeText, nick).then(() => {
-                    setTimeout(() => {
-                        welcome.classList.remove('show');
-                        welcome.classList.add('hide');
-                        setTimeout(() => {
-                            welcome.remove();
-                            runPageTypewriter('overview');
-                        }, 700);
-                    }, 1900);
-                });
-            } else {
-                if (welcome) welcome.remove();
-                runPageTypewriter('overview');
-            }
             window.__splashDone = true;
+            runPageTypewriter('overview');
         }, 3300);
 
         loadSites();

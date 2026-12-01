@@ -47,7 +47,6 @@ const ALLOWLIST = [
   ['GET',    '/api/play/posts'],
   ['GET',    '/api/play/posts/:id/comments'],
   ['GET',    '/api/play/my-sites'],
-  ['GET',    '/api/play/me'],
   ['GET',    '/api/play/profile/:id'],
   ['GET',    '/api/play/profile/:id/posts'],
   ['GET',    '/api/play/follow/:type'],
