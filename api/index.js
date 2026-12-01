@@ -64,8 +64,6 @@ import {
   handlePlayListComments,
   handlePlayCreateComment,
   handlePlayDeleteComment,
-  handlePlayGetMe,
-  handlePlayUpdateMe,
   handlePlayGetProfile,
   handlePlayProfilePosts,
   handlePlayFollowList,
@@ -468,16 +466,6 @@ export default {
     // GET /api/play/feed - 关注的人的动态（登录）
     if (url.pathname === '/api/play/feed' && method === 'GET') {
       return await handlePlayFeed(request, env, corsHeaders);
-    }
-
-    // GET /api/play/me - 我的广场资料（登录）
-    if (url.pathname === '/api/play/me' && method === 'GET') {
-      return await handlePlayGetMe(request, env, corsHeaders);
-    }
-
-    // PUT /api/play/me - 设置昵称/头像/简介（登录）
-    if (url.pathname === '/api/play/me' && method === 'PUT') {
-      return await handlePlayUpdateMe(request, env, corsHeaders);
     }
 
     // POST /api/play/follow - 关注（登录）

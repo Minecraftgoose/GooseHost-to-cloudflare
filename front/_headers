@@ -90,6 +90,11 @@
   Cache-Control: public, max-age=0, must-revalidate
   X-Content-Type-Options: nosniff
 
+/dashboard/settings/*
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+
 /login
   Content-Type: text/html; charset=utf-8
   X-Content-Type-Options: nosniff

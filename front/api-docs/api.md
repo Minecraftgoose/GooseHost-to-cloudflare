@@ -99,6 +99,8 @@ curl https://page.goose.cc.cd/api/me \
   "id": "uuid",
   "email": "user@example.com",
   "nickname": "大鹅",
+  "avatar_url": "",
+  "bio": "",
   "authType": "api_key"
 }
 ```
@@ -108,6 +110,9 @@ curl https://page.goose.cc.cd/api/me \
 | id | string | 用户 UUID |
 | email | string | 注册邮箱 |
 | nickname | string | 昵称，未设置时为空字符串 |
+| avatar_url | string | 头像图片直链，未设置为空字符串 |
+| bio | string | 个人简介，未设置为空字符串 |
+| profile | object | 广场资料（昵称、头像、简介、帖子/关注/粉丝计数） |
 | authType | string | 凭证类型，使用密钥时恒为 `api_key` |
 
 **错误响应**
@@ -225,7 +230,7 @@ curl https://page.goose.cc.cd/api/me \
 | 创建 / 更新 / 删除站点 | `POST /api/create`、`/api/update`、`/api/delete` |
 | 读取站点内容 | `GET /api/file/:slug`、`/api/site-files/:slug` |
 | 多文件站点读写删 | `GET` `PUT` `DELETE /api/proj-file/:slug/:path` |
-| 广场只读 | `GET /api/play/posts`、`/api/play/me`、`/api/play/feed` 等 |
+| 广场只读 | `GET /api/play/posts`、`/api/play/feed` 等 |
 | macOS 审核状态 | `GET /api/macos/status` |
 
 **❌ 拒绝（返回 403）**
@@ -236,7 +241,7 @@ curl https://page.goose.cc.cd/api/me \
 | **AI 生图** | `POST /api/ai/image` | 同上，按量计费 |
 | **AI 联网检索** | `POST /api/ai/search` | 同上，按量计费（Tavily 额度） |
 | 广场发帖 / 评论 / 点赞 / 关注 | `POST /api/play/*` 写操作 | 以你名义的社交行为，且易被脚本刷 |
-| 修改昵称 | `PUT /api/me` | 账号设置 |
+| 修改资料（昵称/头像/简介） | `PUT /api/me` | 账号设置 |
 | 注销账号 | `POST /api/delete-account` | 不可逆 |
 | 管理密钥本身 | `/api/tokens` | 防止凭证自我增殖 |
 | 提交 macOS 审核 | `POST /api/macos/submit` | 以你名义提交申请 |

@@ -144,7 +144,7 @@
 
         (async () => {
             if (token) {
-                const r = await api('/api/play/me');
+                const r = await api('/api/me');
                 if (r.ok && r.data && r.data.profile) {
                     me = r.data.profile;
                 } else if (r.status === 401) {
@@ -908,7 +908,7 @@
 
         const btn = $('#profileSubmitBtn');
         btn.disabled = true;
-        const r = await api('/api/play/me', { method: 'PUT', body: { nickname, avatar_url, bio } });
+        const r = await api('/api/me', { method: 'PUT', body: { nickname, avatar_url, bio } });
         btn.disabled = false;
         if (!r.ok) { toast((r.data && r.data.error) || '保存失败'); return; }
         me = r.data.profile;
