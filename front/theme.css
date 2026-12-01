@@ -241,7 +241,6 @@ html[data-theme="light"][data-page="playground"] {
 }
 html[data-theme="light"][data-page="playground"] body { background: #f1f6f3 !important; color: var(--text) !important; }
 html[data-theme="light"][data-page="playground"] .bg-layer { background-color: #f1f6f3 !important; }
-html[data-theme="light"][data-page="playground"] .pg-navbar { background: rgba(255, 255, 255, 0.92) !important; border-color: rgba(0, 0, 0, 0.08) !important; }
 html[data-theme="light"][data-page="playground"] .pg-search,
 html[data-theme="light"][data-page="playground"] .pg-input,
 html[data-theme="light"][data-page="playground"] .pg-textarea {
