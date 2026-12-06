@@ -1,6 +1,6 @@
 name = "gh-site-api-production"
 main = "worker.js"
-compatibility_date = "2026-07-27"
+compatibility_date = "2026-12-06"
 
 [vars]
 CORS_ALLOW_ALL = "on"
