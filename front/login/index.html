@@ -20,8 +20,8 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#0a0f0d" />
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link rel="stylesheet" href="style.css?v=20261125c">
-    <link rel="stylesheet" href="../theme.css?v=20261125c">
+    <link rel="stylesheet" href="style.css?v=20261206c">
+    <link rel="stylesheet" href="../theme.css?v=20261206c">
 </head>
 <body>
     <div id="bgLayer" class="bg-layer"></div>
@@ -30,6 +30,16 @@
         <div class="card">
             <div class="logo">
                 <img src="../logo.svg" alt="GooseHost" />
+            </div>
+
+            <!-- 安全通告：2026-12-06 凭证事件，前端硬编码，不走接口；走马灯与 dashboard 同款 -->
+            <div class="announcement-bar" id="announcementBanner" role="status">
+                <span class="announcement-icon"><span class="notice-icon" aria-hidden="true">!</span></span>
+                <div class="announcement-scroll" id="announcementScroll">
+                    <div class="announcement-track" id="announcementTrack">
+                        <span class="announcement-text" id="announcementText"><strong>猪咪、xiao、111、qq</strong>：为了确保你们的账号安全，已经重置你们的密码，请使用 <a href="#" onclick="event.preventDefault();showForgot()">忘记密码</a> 来找回密码。重置成功后请将“已重置”发送至 <a href="mailto:support@mail.goose.cc.cd?subject=%E5%B7%B2%E9%87%8D%E7%BD%AE">support@mail.goose.cc.cd</a>。若失败请通过 <a href="mailto:support@mail.goose.cc.cd">support@mail.goose.cc.cd</a> 与我联系。</span>
+                    </div>
+                </div>
             </div>
 
             <div id="msg" class="msg"></div>
@@ -90,8 +100,8 @@
         </div>
     </div>
 
-    <script type="module" src="/squircle.js?v=20261125c"></script>
-    <script src="app.js?v=20261125c"></script>
-<script src="../theme.js?v=20261125c"></script>
+    <script type="module" src="/squircle.js?v=20261206c"></script>
+    <script src="app.js?v=20261206c"></script>
+<script src="../theme.js?v=20261206c"></script>
 </body>
 </html>

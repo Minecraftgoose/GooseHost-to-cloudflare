@@ -111,6 +111,75 @@
             display: inline-block;
         }
 
+        /* ===== 安全通告走马灯（与 dashboard 同款；配色用登录页深浅色各自的 --warn） ===== */
+        .announcement-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 var(--space-lg);
+            padding: 10px 14px;
+            font-size: var(--font-sm);
+            line-height: 1.5;
+            color: var(--text-primary);
+            background: linear-gradient(135deg, var(--warn-bg), transparent);
+            border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+            border-radius: 24px;
+            overflow: hidden;
+            max-width: 100%;
+        }
+        .announcement-icon { flex-shrink: 0; display: inline-flex; }
+        .notice-icon {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--warn);
+            color: var(--bg-primary);
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 18px;
+            text-align: center;
+        }
+        /* 未滚动时允许手动横滑，避免 JS 未执行/减少动效时后半句被截断 */
+        .announcement-scroll {
+            flex: 1;
+            overflow-x: auto;
+            overflow-y: hidden;
+            min-width: 0;
+            scrollbar-width: none;
+        }
+        .announcement-scroll::-webkit-scrollbar { display: none; }
+        .announcement-scroll.has-marquee { overflow: hidden; }
+        .announcement-track {
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+            will-change: transform;
+        }
+        .announcement-text { display: inline-block; padding-right: 3rem; }
+        .announcement-text strong { color: var(--warn); }
+        .announcement-text a {
+            color: var(--warn);
+            font-weight: 700;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+            cursor: pointer;
+        }
+        .announcement-text a:hover { opacity: 0.8; }
+        .announcement-track.scrolling {
+            animation: announcement-marquee var(--ann-duration, 20s) linear infinite;
+        }
+        .announcement-track.scrolling:hover,
+        .announcement-bar:hover .announcement-track.scrolling,
+        .announcement-bar:focus-within .announcement-track.scrolling,
+        .announcement-bar:active .announcement-track.scrolling { animation-play-state: paused; }
+        @keyframes announcement-marquee {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .announcement-track.scrolling { animation: none; transform: none; }
+        }
+
         /* 消息提示 */
         .msg {
             padding: var(--space-sm) var(--space-md);
