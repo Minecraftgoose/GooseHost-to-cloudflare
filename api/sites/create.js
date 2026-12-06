@@ -23,6 +23,16 @@ export async function handleCreate(request, env, corsHeaders) {
     return jsonResp({ error: msg, retryAfter: Math.ceil(rl.resetIn) }, 429, corsHeaders);
   }
 
+  const rlGlobal = await checkRateLimit(request, env, 'create_global', '__global__');
+  if (!rlGlobal.allowed) {
+    return jsonResp({ error: '系统繁忙，请稍后再试', retryAfter: Math.ceil(rlGlobal.resetIn) }, 503, corsHeaders);
+  }
+
+  const rlUser = await checkRateLimit(request, env, 'create_user', userId);
+  if (!rlUser.allowed) {
+    return jsonResp({ error: '建站过于频繁，请稍后再试', retryAfter: Math.ceil(rlUser.resetIn) }, 429, corsHeaders);
+  }
+
   let body;
   try { body = await request.json(); } catch {
     return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);

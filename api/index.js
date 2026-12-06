@@ -5,6 +5,7 @@ import { jsonResp } from './utils/response.js';
 import { bindRequestContext } from './utils/request-context.js';
 import { evaluateBlock, getClientIp } from './utils/block-rules.js';
 import { recordBlockHit } from './utils/block-audit.js';
+import { shouldBlockDuringLockdown } from './utils/emergency.js';
 
 import { handleRegister } from './auth/register.js';
 import { handleLogin } from './auth/login.js';
@@ -137,6 +138,13 @@ export default {
           ruleId: verdict.rule.id, value: verdict.rule.value, path: url.pathname,
         });
       }
+    }
+
+    // === 应急熔断 ===
+    // 在 Cloudflare 控制台把 EMERGENCY_LOCKDOWN 设为 on 即可关闭全部写入口，
+    // 已有站点浏览、管理员后台、登录与令牌刷新保持可用，改回空值立即恢复。
+    if (shouldBlockDuringLockdown(env, method, url.pathname, pathParts)) {
+      return jsonResp({ error: '服务维护中，写入功能暂时关闭', maintenance: true }, 503, corsHeaders);
     }
 
     // === 公开路由 ===
