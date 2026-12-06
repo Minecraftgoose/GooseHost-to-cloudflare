@@ -33,7 +33,7 @@ export const RATE_LIMIT = {
   token_manage: { limit: 10, windowSec: 60 },
   coin_checkin: { limit: 5,  windowSec: 60 },
   coin_purchase: { limit: 5,  windowSec: 60 },
-  create_global: { limit: 20, windowSec: 60 },
+  create_global: { limit: 10, windowSec: 60 },
   create_user:   { limit: 8,  windowSec: 3600 },
   reg_email:     { limit: 3,  windowSec: 3600 },
 };
@@ -57,10 +57,14 @@ const LONG_ACTIONS = new Set([
   'forgot_ip', 'forgot_email', 'reset', 'delete_acct',
 ]);
 
-// 这些档位守的是注册 / 建站这类可写入口。计数组件挂掉时若继续放行，
+// 这些档位守的是注册 / 建站 / 鹅币这类可写入口。计数组件挂掉时若继续放行，
 // 等于把限流整体拆掉，攻击者反而更畅通；写入口一律 fail-closed。
-// 读接口与短窗口档位保持原有降级语义，不受影响。
-const FAIL_CLOSED_ACTIONS = new Set(LONG_ACTIONS);
+// 鹅币两档是 60s 短窗口、没配 binding，正常走 SQL fallback，
+// 这里只收紧「组件失败时」的语义，不改变它们的执行路径。
+// 读接口与其余短窗口档位保持原有降级放行语义。
+const FAIL_CLOSED_ACTIONS = new Set([
+  ...LONG_ACTIONS, 'coin_checkin', 'coin_purchase',
+]);
 
 export const RATE_LIMIT_V2 = Object.freeze({
   shortBindings: SHORT_BINDING,
