@@ -142,3 +142,28 @@
                 btn.innerHTML = '<i class="fas fa-paper-plane"></i> 发送重置邮件';
             }
         }
+
+        /* ===== 安全通告走马灯（与 dashboard 同款：超宽才滚动、hover 暂停） ===== */
+        (function initAnnouncementMarquee() {
+            try {
+                var scrollEl = document.getElementById('announcementScroll');
+                var trackEl = document.getElementById('announcementTrack');
+                var textEl = document.getElementById('announcementText');
+                if (!scrollEl || !trackEl || !textEl) return;
+                // 减少动效偏好 / 无 hover 的触屏设备不滚动、不复制文本：
+                // 滚动中的链接很难点，触屏没有 hover 暂停，降级为可手动横向滑动
+                var mm = window.matchMedia;
+                var reduce = mm && mm('(prefers-reduced-motion: reduce)').matches;
+                var noHover = mm && mm('(hover: none)').matches;
+                if (reduce || noHover) return;
+                if (textEl.scrollWidth > scrollEl.clientWidth + 4) {
+                    var clone = textEl.cloneNode(true);
+                    clone.removeAttribute('id');
+                    trackEl.appendChild(clone);
+                    scrollEl.classList.add('has-marquee');
+                    trackEl.classList.add('scrolling');
+                    var duration = Math.max(8, Math.round(textEl.scrollWidth / 40));
+                    trackEl.style.setProperty('--ann-duration', duration + 's');
+                }
+            } catch (e) {}
+        })();
