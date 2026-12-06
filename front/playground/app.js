@@ -179,15 +179,17 @@
             });
         });
         // 搜索
-        let st = null;
-        $('#searchInput').addEventListener('input', (e) => {
-            clearTimeout(st);
-            st = setTimeout(() => {
-                state.q = e.target.value.trim();
-                if (state.view !== 'list') { location.hash = '#/'; return; }
-                if (state.tab === 'feed') setTab('all');
-                else reloadList();
-            }, 350);
+        function submitSearch() {
+            state.q = $('#searchInput').value.trim();
+            if (state.view !== 'list') { location.hash = '#/'; return; }
+            if (state.tab === 'feed') setTab('all');
+            else reloadList();
+        }
+        $('#searchGoBtn').addEventListener('click', submitSearch);
+        $('#searchInput').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+            e.preventDefault();
+            submitSearch();
         });
         // 加载更多
         $('#loadMoreBtn').addEventListener('click', () => {

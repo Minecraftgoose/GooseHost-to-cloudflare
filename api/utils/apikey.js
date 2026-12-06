@@ -217,4 +217,38 @@ export async function revokeUserKey(userId, keyId, env) {
   return { ok: true };
 }
 
+/**
+ * 吊销某用户名下全部 Key。封禁 / 删除账号时调用：
+ * API Key 鉴权只读 KV，不查 Auth，账号被封或删掉后旧 Key 仍可继续调用写接口。
+ * KV 删除有约 60 秒全网传播延迟，属可接受范围。
+ * @returns {Promise<number>} 实际吊销条数
+ */
+export async function revokeAllUserKeys(userId, env) {
+  if (!kvOk(env) || !userId) return 0;
+
+  let list;
+  try {
+    list = (await env.API_KEYS_KV.get(`user:${userId}`, 'json')) || [];
+  } catch {
+    return 0;
+  }
+
+  let revoked = 0;
+  for (const item of list) {
+    try {
+      const hash = await env.API_KEYS_KV.get(`kid:${item.id}`, 'text');
+      if (hash) {
+        await env.API_KEYS_KV.delete(`key:${hash}`);
+        await env.API_KEYS_KV.delete(`kid:${item.id}`);
+        revoked += 1;
+      }
+    } catch (err) {
+      console.error('[apikey] 批量吊销单条失败:', err?.message || err);
+    }
+  }
+
+  try { await env.API_KEYS_KV.delete(`user:${userId}`); } catch { /* 索引清理失败不影响主记录已失效 */ }
+  return revoked;
+}
+
 export { MAX_KEYS_PER_USER };

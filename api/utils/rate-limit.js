@@ -3,7 +3,9 @@
 // 分层（用户确认「长窗口按方案 B」）：
 //   短窗口 10/60s → Cloudflare Workers Rate Limiting binding，边缘计数、零跨网 RTT
 //   长窗口 3600s + create 的 600s lockout → Postgres 原子滑动窗口 RPC
-//   binding 未绑定 / 调用异常 → 自动降级到同一个 SQL RPC，绝不静默全放行
+//   binding 未绑定 / 调用异常 → 自动降级到同一个 SQL RPC
+//   注册 / 建站等写入口的计数组件整体不可用时拒绝请求（fail-closed），
+//   读接口仍保持降级放行，并一律写结构化日志 + degraded 标记
 //
 // 旧版三个真问题，本版全部修掉：
 //   ① KV 同一 key 每秒仅 1 次写，高频同 IP 计数严重偏低 → 改用 DB 原子 INSERT/COUNT
@@ -31,6 +33,9 @@ export const RATE_LIMIT = {
   token_manage: { limit: 10, windowSec: 60 },
   coin_checkin: { limit: 5,  windowSec: 60 },
   coin_purchase: { limit: 5,  windowSec: 60 },
+  create_global: { limit: 20, windowSec: 60 },
+  create_user:   { limit: 8,  windowSec: 3600 },
+  reg_email:     { limit: 3,  windowSec: 3600 },
 };
 
 // wrangler.toml 里的 [[ratelimits]] 绑定名。同一 namespace 内不同 action 用
@@ -48,8 +53,14 @@ const SHORT_BINDING = Object.freeze({
 
 // 长窗口 / 带 lockout 的档位走 SQL：binding 的 period 只支持 10 / 60 秒。
 const LONG_ACTIONS = new Set([
-  'reg_ip', 'create', 'forgot_ip', 'forgot_email', 'reset', 'delete_acct',
+  'reg_ip', 'reg_email', 'create', 'create_global', 'create_user',
+  'forgot_ip', 'forgot_email', 'reset', 'delete_acct',
 ]);
+
+// 这些档位守的是注册 / 建站这类可写入口。计数组件挂掉时若继续放行，
+// 等于把限流整体拆掉，攻击者反而更畅通；写入口一律 fail-closed。
+// 读接口与短窗口档位保持原有降级语义，不受影响。
+const FAIL_CLOSED_ACTIONS = new Set(LONG_ACTIONS);
 
 export const RATE_LIMIT_V2 = Object.freeze({
   shortBindings: SHORT_BINDING,
@@ -145,8 +156,11 @@ async function checkRateLimit(request, env, action = 'normal', keyExtra = null) 
     try {
       return await checkBySql(env, action, dim, cfg);
     } catch (err) {
-      console.error('[rate-limit] SQL 检查失败（本次放行，需排查）:',
-        { action, reason: err?.message || String(err) });
+      console.error('[rate-limit] SQL 检查失败:',
+        { action, reason: err?.message || String(err), failClosed: FAIL_CLOSED_ACTIONS.has(action) });
+      if (FAIL_CLOSED_ACTIONS.has(action)) {
+        return { allowed: false, resetIn: cfg.windowSec, degraded: true, source: 'sql-fail-closed' };
+      }
       return { allowed: true, degraded: true, source: 'sql-fail-open' };
     }
   }
@@ -168,8 +182,11 @@ async function checkRateLimit(request, env, action = 'normal', keyExtra = null) 
     const r = await checkBySql(env, action, dim, cfg);
     return { ...r, source: 'sql-fallback', degraded: true };
   } catch (err) {
-    console.error('[rate-limit] 降级也失败（本次放行，需排查）:',
-      { action, reason: err?.message || String(err) });
+    console.error('[rate-limit] 降级失败:',
+      { action, reason: err?.message || String(err), failClosed: FAIL_CLOSED_ACTIONS.has(action) });
+    if (FAIL_CLOSED_ACTIONS.has(action)) {
+      return { allowed: false, resetIn: cfg.windowSec, degraded: true, source: 'fail-closed' };
+    }
     return { allowed: true, degraded: true, source: 'fail-open' };
   }
 }

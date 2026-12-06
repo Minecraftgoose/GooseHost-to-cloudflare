@@ -5,6 +5,10 @@ compatibility_date = "2026-07-27"
 [vars]
 CORS_ALLOW_ALL = "on"
 
+# 应急开关：设为 on 时关闭注册 / 建站 / 发帖等全部写入口。
+# 站点浏览、管理员后台、登录与令牌刷新仍可用；改回空字符串立即恢复。
+EMERGENCY_LOCKDOWN = ""
+
 # 额外的 CORS 来源（逗号分隔）。只在 CORS_ALLOW_ALL = "off" 时才需要登记。
 CORS_EXTRA_ORIGINS = ""
 

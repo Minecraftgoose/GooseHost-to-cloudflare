@@ -12,10 +12,13 @@
 // access token 仍可用到自身过期。signOut(jwt, 'global') 需要该用户的有效 JWT，
 // 管理员手里没有，因此这里不做「假装立即踢下线」的动作，只在响应与 UI 里如实提示。
 // 若要真正即时生效，需缩短 JWT_EXPIRY 或在 RLS / 业务层检查 banned_until。
+// 封禁与删除都会连带吊销该用户名下的 gooseh- API Key：这类长期凭证存在 KV，
+// 鉴权不经过 Auth，账号被封或删掉后旧 Key 否则仍能继续调用写接口。
 
 import { UUID_RE } from './admin-data.js';
 // 后台读接口已无 Worker 端缓存（全部实时查库），写操作不需要再 invalidate。
 import { removeSiteFiles, removeSitesFiles } from './storage-cleanup.js';
+import { revokeAllUserKeys } from './apikey.js';
 
 /** 允许的封禁时长白名单（禁止任意字符串传给 GoTrue） */
 export const BAN_DURATIONS = Object.freeze(['1h', '24h', '168h', '720h', '876000h']);
@@ -112,6 +115,8 @@ export async function deleteUserCore(supabase, env, targetUserId) {
   const { error: authError } = await supabase.auth.admin.deleteUser(targetUserId);
   if (authError) throw new Error('删除 Auth 用户失败：' + authError.message);
 
+  const revokedKeys = await revokeAllUserKeys(targetUserId, env);
+
   // 兼容旧版 admin/email-map.json；动态导入，且 email-map.js 已内联 URL 拼接、
   // 不再 import supabase.js，因此不会把 @supabase/supabase-js 拖进删除链路。
   // 失败只记日志，不影响删除结果。
@@ -126,7 +131,7 @@ export async function deleteUserCore(supabase, env, targetUserId) {
     console.error('[admin-actions] 更新邮箱映射失败:', err.message);
   }
 
-  return { deletedSites: sites?.length || 0 };
+  return { deletedSites: sites?.length || 0, revokedKeys };
 }
 
 /** 封禁 / 解封单个用户，返回更新后的 banned_until */
@@ -138,14 +143,16 @@ export async function setUserBanCore(supabase, env, uid, action, duration) {
   if (error) throw new Error((isUnban ? '解封' : '封禁') + '失败：' + (error.message || error));
 
   const user = data?.user || data;
+  const revokedKeys = isUnban ? 0 : await revokeAllUserKeys(uid, env);
 
   return {
     action: isUnban ? 'unban' : 'ban',
     banDuration,
     bannedUntil: user?.banned_until ?? (isUnban ? null : undefined),
+    revokedKeys,
     note: isUnban
-      ? '已解除封禁，用户可重新登录。'
-      : '封禁已生效：该用户无法再登录或刷新令牌；已签发的 access token 会存活至自身过期。',
+      ? '已解除封禁，用户可重新登录。封禁时吊销的 API Key 不会恢复，需重新创建。'
+      : `封禁已生效：该用户无法再登录或刷新令牌，名下 ${revokedKeys} 个 API Key 已吊销；已签发的 access token 会存活至自身过期。`,
   };
 }
 

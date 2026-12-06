@@ -52,9 +52,15 @@ body {
 .bg-layer.loaded { opacity: 1; }
 
 /* ===== 搜索 ===== */
-.pg-search-row { width: 100%; margin-bottom: 12px; }
+.pg-search-row { width: 100%; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.pg-search-go {
+    flex-shrink: 0; height: 38px; padding: 0 16px; border-radius: 999px;
+    border: 1px solid rgba(2, 255, 142, 0.45); background: rgba(2, 255, 142, 0.12);
+    color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.pg-search-go:hover { background: rgba(2, 255, 142, 0.22); }
 .pg-search {
-    width: 100%;
+    width: 100%; flex: 1; min-width: 0;
     display: flex; align-items: center; gap: 8px;
     height: 38px; padding: 0 12px;
     background: rgba(255, 255, 255, 0.05);
@@ -476,6 +482,7 @@ html[data-theme="light"][data-page="playground"] .pg-btn.pg-fab::after {
 }
 @media (max-width: 640px) {
     .pg-search { height: 36px; }
+    .pg-search-go { height: 36px; padding: 0 12px; }
     .pg-layout { padding: 14px 12px 130px; }
     .pg-detail { padding: 16px; }
     .pg-detail-title { font-size: 19px; }

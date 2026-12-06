@@ -116,8 +116,11 @@
         ).join('')}</div>`;
     }
     function searchHtml(scope, placeholder, value) {
-        return `<label class="gh-search"><i class="fas fa-magnifying-glass"></i>` +
-            `<input id="search-${esc(scope)}" data-search="${esc(scope)}" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(value || '')}"></label>`;
+        return `<div class="gh-search-group">` +
+            `<label class="gh-search"><i class="fas fa-magnifying-glass"></i>` +
+            `<input id="search-${esc(scope)}" data-search="${esc(scope)}" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(value || '')}"></label>` +
+            `<button type="button" class="gh-btn gh-search-go" data-action="search-submit" data-scope="${esc(scope)}">确定</button>` +
+            `</div>`;
     }
     function refreshBtn() {
         return `<button class="gh-btn" data-action="reload"><i class="fas fa-rotate-right"></i> 刷新</button>`;
@@ -262,7 +265,6 @@
         userDetail: null,
         selection: { users: new Set(), sites: new Set() },
     };
-    const searchTimers = {};
     let viewToken = 0;
     let pendingConfirm = null;
     let pendingEditorSave = null;
@@ -1598,6 +1600,11 @@
         const el = ev.target.closest('[data-action]');
         if (!el) return;
         const action = el.dataset.action;
+        if (action === 'search-submit') {
+            ev.preventDefault();
+            await submitSearch(el.dataset.scope);
+            return;
+        }
         // 双保险：即使某个 td 忘了标注 data-action，只要命中的是「整行点击」且
         // 手落在复选框列 / 操作列里，也不跳详情页（按钮自身不受影响）。
         if ((action === 'open-site' || action === 'open-user') && el.tagName === 'TR' &&
@@ -1611,21 +1618,15 @@
         catch (e) { console.error('[admin] action failed:', e); toast(e.message, 'error'); }
     });
 
-    document.addEventListener('input', (ev) => {
-        const t = ev.target;
-        if (!t || !t.dataset || !t.dataset.search) return;
-        const scope = t.dataset.search;
-        const val = t.value;
-        clearTimeout(searchTimers[scope]);
-        searchTimers[scope] = setTimeout(async () => {
-            // 换筛选条件时清空选择，避免误删已经不在视野里的行
-            if (scope === 'users' || scope === 'sites') clearSelection(scope);
-            if (scope === 'users') { state.users.q = val.trim(); state.users.page = 1; await withFocus(() => renderUsers(currentToken())); }
-            else if (scope === 'sites') { state.sites.q = val.trim(); state.sites.page = 1; await withFocus(() => renderSites(currentToken())); }
-            else if (scope === 'play') { state.play.q = val.trim(); state.play.page = 1; await withFocus(() => renderPlay(currentToken())); }
-            else if (scope === 'blocks') { state.blocks.q = val.trim(); state.blocks.page = 1; await withFocus(() => renderBlocks(currentToken())); }
-        }, 320);
-    });
+    async function submitSearch(scope) {
+        const input = document.getElementById('search-' + scope);
+        const val = input ? input.value.trim() : '';
+        if (scope === 'users' || scope === 'sites') clearSelection(scope);
+        if (scope === 'users') { state.users.q = val; state.users.page = 1; await withFocus(() => renderUsers(currentToken())); }
+        else if (scope === 'sites') { state.sites.q = val; state.sites.page = 1; await withFocus(() => renderSites(currentToken())); }
+        else if (scope === 'play') { state.play.q = val; state.play.page = 1; await withFocus(() => renderPlay(currentToken())); }
+        else if (scope === 'blocks') { state.blocks.q = val; state.blocks.page = 1; await withFocus(() => renderBlocks(currentToken())); }
+    }
 
     document.addEventListener('change', (ev) => {
         const t = ev.target;
@@ -1638,7 +1639,14 @@
         else if (f === 'blocks-kind') { state.blocks.kind = t.value; state.blocks.page = 1; reload(); }
     });
 
-    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeModal(); });
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') { closeModal(); return; }
+        if (ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+        const t = ev.target;
+        if (!t || !t.dataset || !t.dataset.search) return;
+        ev.preventDefault();
+        submitSearch(t.dataset.search);
+    });
     window.addEventListener('hashchange', renderRoute);
 
     /* ------------------------------------------------------------------

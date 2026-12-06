@@ -181,6 +181,9 @@ button, input, select, textarea { font-family: inherit; font-size: 14px; }
 .gh-btn-link:hover:not(:disabled) { background: var(--gh-a-accent-soft); border-color: transparent; }
 
 .gh-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gh-search-group { display: inline-flex; align-items: center; gap: 6px; min-width: 210px; }
+.gh-search-group .gh-search { flex: 1; min-width: 0; }
+.gh-search-go { flex-shrink: 0; white-space: nowrap; }
 .gh-search { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--gh-a-surface); border: 1px solid var(--gh-a-border); border-radius: var(--gh-r); min-width: 210px; }
 .gh-search i { color: var(--gh-a-subtle); font-size: 11px; }
 .gh-search input { border: none; outline: none; background: transparent; color: var(--gh-a-text); width: 100%; font-size: 12px; }
@@ -283,6 +286,7 @@ button, input, select, textarea { font-family: inherit; font-size: 14px; }
 @media (max-width: 620px) {
     .gh-grid-4 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
     .gh-search { min-width: 150px; width: 100%; }
+    .gh-search-group { width: 100%; }
     .gh-admin { display: none; }
     .gh-crumb .gh-crumb-cur { max-width: 140px; }
 }
