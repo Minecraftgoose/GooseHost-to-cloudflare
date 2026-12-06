@@ -3,6 +3,7 @@
 
 const AUTH_PATHS = new Set([
     '/api/login', '/api/refresh', '/api/forgot-password', '/api/reset-password',
+    '/auth/login', '/auth/refresh', '/auth/signup',
 ]);
 
 /**
