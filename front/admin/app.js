@@ -86,8 +86,17 @@
     function loading(text) {
         return `<div class="gh-loading"><i class="fas fa-circle-notch"></i><div style="margin-top:8px">${esc(text || '加载中…')}</div></div>`;
     }
+    // 鹅币统一图标：/dashboard/coin.svg（全站共用一份，SVG 自带配色）
+    // 其余图标仍走 Font Awesome，iconHtml 只在命中 COIN_ICON 时换成 <img>。
+    const COIN_ICON = 'coin.svg';
+    function iconHtml(icon) {
+        return icon === COIN_ICON
+            ? '<img class="gh-coin-ico" src="/dashboard/coin.svg" alt="" aria-hidden="true">'
+            : '<i class="fas ' + icon + '"></i>';
+    }
+
     function empty(icon, text, extra) {
-        return `<div class="gh-empty"><i class="fas ${icon}"></i><div>${esc(text)}</div>${extra ? `<div style="margin-top:10px">${extra}</div>` : ''}</div>`;
+        return `<div class="gh-empty">${iconHtml(icon)}<div>${esc(text)}</div>${extra ? `<div style="margin-top:10px">${extra}</div>` : ''}</div>`;
     }
     function errorView(err) {
         if (err && err.status === 403) {
@@ -97,17 +106,17 @@
             '<button class="gh-btn" data-action="reload"><i class="fas fa-rotate-right"></i> 重试</button>');
     }
     function pageHead(icon, title, sub, actions) {
-        return `<div class="gh-page-head"><div><div class="gh-page-title"><i class="fas ${icon}"></i>${esc(title)}</div>` +
+        return `<div class="gh-page-head"><div><div class="gh-page-title">${iconHtml(icon)}${esc(title)}</div>` +
             (sub ? `<div class="gh-page-sub">${sub}</div>` : '') + `</div><div class="gh-actions">${actions || ''}</div></div>`;
     }
     function card(icon, title, body, actions, foot) {
-        return `<section class="gh-card"><div class="gh-card-head"><div class="gh-card-title"><i class="fas ${icon}"></i>${esc(title)}</div>` +
+        return `<section class="gh-card"><div class="gh-card-head"><div class="gh-card-title">${iconHtml(icon)}${esc(title)}</div>` +
             `<div class="gh-toolbar">${actions || ''}</div></div>` +
             `<div class="gh-card-body" style="padding:0">${body}</div>` +
             (foot ? `<div class="gh-card-foot">${foot}</div>` : '') + `</section>`;
     }
     function cardPadded(icon, title, body, actions) {
-        return `<section class="gh-card"><div class="gh-card-head"><div class="gh-card-title"><i class="fas ${icon}"></i>${esc(title)}</div>` +
+        return `<section class="gh-card"><div class="gh-card-head"><div class="gh-card-title">${iconHtml(icon)}${esc(title)}</div>` +
             `<div class="gh-toolbar">${actions || ''}</div></div><div class="gh-card-body">${body}</div></section>`;
     }
     function kv(items) {
@@ -574,7 +583,7 @@
         ];
         let html = pageHead('fa-gauge-high', '站点概览', 'Asia/Shanghai 口径 · 数据库实时聚合（无缓存、无扫描上限）', refreshBtn());
         html += `<div class="gh-grid gh-grid-4" style="margin-bottom:16px">${stats.map(([k, v, icon]) =>
-            `<div class="gh-stat"><div class="gh-stat-num">${fmtNum(v)}</div><div class="gh-stat-label"><i class="fas ${icon}"></i> ${esc(k)}</div></div>`
+            `<div class="gh-stat"><div class="gh-stat-num">${fmtNum(v)}</div><div class="gh-stat-label">${iconHtml(icon)} ${esc(k)}</div></div>`
         ).join('')}</div>`;
 
         const types = d.byType || {};
@@ -710,7 +719,7 @@
             ]) + `<div class="gh-divider"></div><p class="gh-note">点站点行看详情；勾选左侧复选框可<b>批量删除</b>，右侧「删除」可单个直接删站（都先清 Storage 文件再删记录）。点复选框所在格子的任意位置都只勾选，不会跳详情页。</p>`);
         html += `</div>`;
 
-        html += cardPadded('fa-coins', '鹅币',
+        html += cardPadded(COIN_ICON, '鹅币',
             kv([['当前余额', `<strong style="font-size:18px">${fmtNum(d.coinBalance || 0)}</strong>`]]) +
             `<div class="gh-divider"></div>` +
             `<div class="gh-grid gh-grid-2" style="gap:10px">` +
@@ -937,7 +946,7 @@
 
     async function renderCoinSettings(token) {
         setCrumb([{ text: '鹅币设置' }]);
-        view.innerHTML = pageHead('fa-coins', '鹅币设置', '扩容定价与全部流水', refreshBtn()) + loading();
+        view.innerHTML = pageHead(COIN_ICON, '鹅币设置', '扩容定价与全部流水', refreshBtn()) + loading();
         const [skus, led] = await Promise.all([
             api('/api/coins/skus'),
             api('/api/admin/coins')
@@ -954,7 +963,7 @@
             <td class="gh-cell-muted gh-nowrap">${fmtDate(x.created_at)}</td>
             <td class="gh-cell-muted">${fmtNum(x.balance_after)}</td></tr>`).join('');
 
-        let html = pageHead('fa-coins', '鹅币设置', '定价与流水', refreshBtn());
+        let html = pageHead(COIN_ICON, '鹅币设置', '定价与流水', refreshBtn());
         html += cardPadded('fa-tag', '扩容定价',
             `<div class="gh-field"><label class="gh-label">每 1 鹅币给几 KB</label>` +
             `<input id="coinKbPerCoin" class="gh-input" type="number" min="1" step="1" value="${kb}"></div>` +

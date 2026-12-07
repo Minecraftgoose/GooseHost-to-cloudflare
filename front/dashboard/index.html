@@ -61,7 +61,7 @@
     <!-- 全部用根绝对路径：本页会被 200 rewrite 到 /dashboard/deploy、/dashboard/mysite/xxx 等
          不同深度的 URL，相对路径会随地址栏变化而解析错。带 ?v= 的资源在 _headers 里长缓存，
          改内容时把版本号 +1 即可让浏览器拿新文件。 -->
-    <link rel="stylesheet" href="/dashboard/style.css?v=20261206a">
+    <link rel="stylesheet" href="/dashboard/style.css?v=20261207a">
     <link rel="stylesheet" href="/dashboard/copilot.css?v=20261125">
     <link rel="stylesheet" href="/theme.css?v=20261125">
 </head>
@@ -265,7 +265,7 @@
                             </div>
                             <div id="deployQuotaFields" style="display:none; margin-top:0.8rem; border-top:1px solid rgba(2,255,142,0.12); padding-top:0.8rem;">
                                 <div class="gh-create-quota-head">
-                                    <span>🪙 <b id="deployCoinBalance">--</b> 鹅币可用</span>
+                                    <span><img class="gh-coin-ico" src="/dashboard/coin.svg" alt="" aria-hidden="true"> <b id="deployCoinBalance">--</b> 鹅币可用</span>
                                 </div>
                                 <div class="gh-create-quota-row">
                                     <span>目标档位</span>
@@ -401,7 +401,7 @@
                         </div>
                         <div class="gh-coin-row">
                             <div class="gh-coin-balance">
-                                <i class="fas fa-coins" aria-hidden="true"></i>
+                                <img class="gh-coin-ico" src="/dashboard/coin.svg" alt="" aria-hidden="true">
                                 <span id="meCoinBalance">0</span> 鹅币 · 连签 <span id="meCoinStreak">0</span> 天
                             </div>
                             <button class="btn btn-sm gh-checkin-btn" id="meCheckinBtn" onclick="doCheckin()">签到</button>
