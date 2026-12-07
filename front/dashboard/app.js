@@ -146,8 +146,15 @@
                 }).catch(() => {});
             } catch (e) {}
         })();
-        document.addEventListener('DOMContentLoaded', parseRoute);
-        if (document.readyState !== 'loading') parseRoute();
+        // 等整段脚本执行完再初始化路由：避免脚本已交互态时同步调用 parseRoute，
+        // 撞到下方 const/let 尚未初始化，导致整页 JS 中断、类型胶囊不初始化。
+        (function initRouteWhenReady() {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', parseRoute, { once: true });
+            } else {
+                (window.queueMicrotask || function (fn) { Promise.resolve().then(fn); })(parseRoute);
+            }
+        })();
 
         /* 首页与部署共用一个 tab：概览时显示部署，其余页面显示首页 */
         const TAB_PAGES = { playground: 'playground', copilot: 'copilot', sites: 'sites', me: 'me' };
@@ -203,6 +210,7 @@
             pill.style.height = t.height + 'px';
             pill.style.transform = 'translate(' + (t.left - b.left - border) + 'px, ' + (t.top - b.top - border) + 'px)';
             pill.classList.add('ready');
+            bar.classList.add('pill-ready');
             if (!animate) { void pill.offsetWidth; pill.style.transition = ''; }
         }
 
@@ -668,15 +676,16 @@
 
         function deployBaseQuota() {
             const opt = window.__deployCoinOptions;
-            if (!opt) return null;
-            return deploySelectedType() === 'project' ? opt.quotas.project : opt.quotas.single;
+            if (!opt || !opt.quotas) return null;
+            const base = deploySelectedType() === 'project' ? opt.quotas.project : opt.quotas.single;
+            return base && Number.isFinite(Number(base.totalKb)) && Number.isFinite(Number(base.capKb)) ? base : null;
         }
 
         function deployCurrentQuota(baseQuota) {
             const ex = window.__deployExistingQuota;
             const project = deploySelectedType() === 'project';
             const exProject = ex && ex.type === 'project';
-            return ex && exProject === project ? ex.quota : baseQuota;
+            return ex && exProject === project && ex.quota ? ex.quota : baseQuota;
         }
 
         function toggleDeployQuota() {
@@ -694,11 +703,11 @@
             if (!box) return;
             const opt = window.__deployCoinOptions;
             const base = deployBaseQuota();
-            if (!opt || !base) {
+            if (!opt || !opt.pricing || !base) {
                 box.textContent = '额度信息加载中…';
                 return;
             }
-            const current = deployCurrentQuota(base);
+            const current = deployCurrentQuota(base) || base;
             const on = document.getElementById('deployBuyQuota');
             const input = document.getElementById('deployBuyCoins');
             const active = !!(on && on.checked);
