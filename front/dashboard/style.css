@@ -1557,9 +1557,18 @@
         .type-option:hover {
             background: rgba(2, 255, 142, 0.06);
         }
-        /* 选中项的高亮完全交给 pill，避免两层绿叠在一起 */
-        .type-option.selected,
-        .type-option.selected:hover {
+        /* 滑块未就绪时保留静态选中态，避免 JS 异常导致「全不选」；
+           就绪后由 .type-pill 接管，避免两层绿叠在一起。 */
+        .type-selector:not(.pill-ready) .type-option.selected,
+        .type-selector:not(.pill-ready) .type-option.selected:hover {
+            background: rgba(2, 255, 142, 0.16);
+        }
+        html[data-theme="light"] .type-selector:not(.pill-ready) .type-option.selected,
+        html[data-theme="light"] .type-selector:not(.pill-ready) .type-option.selected:hover {
+            background: rgba(0, 122, 66, 0.10);
+        }
+        .type-selector.pill-ready .type-option.selected,
+        .type-selector.pill-ready .type-option.selected:hover {
             background: transparent;
         }
         /* 竖排三行时容器不再是宽扁条，999px 圆角会被浏览器钳成大椭圆罩住三项；
