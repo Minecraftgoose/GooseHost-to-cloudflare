@@ -9,6 +9,7 @@ import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { QUOTA_COLUMNS, utf8Bytes } from '../utils/site-quota.js';
 import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
+import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { handleCreateProject } from './project.js';
 
 export async function handleCreate(request, env, corsHeaders) {
@@ -61,6 +62,16 @@ export async function handleCreate(request, env, corsHeaders) {
   let html = htmlInput;
   if (isMd) html = marked.parse(mdInput);
   const storageContent = isMd ? mdInput : htmlInput;
+
+  // 双层内容检测：必须放在建站记录 / 扣鹅币 / 写 Storage 之前，
+  // 拒绝时不产生任何副作用，同名重试仍然干净。
+  const scanFiles = isMd
+    ? [{ name: 'index.md', text: mdInput }, { name: 'index.html', text: html }]
+    : [{ name: 'index.html', text: htmlInput }];
+  const verdict = await guardSiteContent(env, scanFiles, {
+    slug: actualSlug, type: siteType, userId
+  });
+  if (verdict.blocked) return guardResponse(verdict, corsHeaders, jsonResp);
 
   const ip = getClientIP(request);
 

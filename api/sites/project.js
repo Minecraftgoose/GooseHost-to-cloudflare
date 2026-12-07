@@ -11,6 +11,7 @@ import { notFound } from './serve.js';
 import { QUOTA_COLUMNS, zipB64Limit, MAX_PROJECT_FILES } from '../utils/site-quota.js';
 import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
 import { listAllFileItems, removePaths } from '../utils/storage-cleanup.js';
+import { guardSiteContent, guardResponse, textFilesFromProject } from '../utils/site-guard.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -151,6 +152,13 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     if (!hasIndex) {
       return jsonResp({ error: '压缩包内需要有 index.html 或 index.md 作为入口' }, 400, corsHeaders);
     }
+
+    // 双层内容检测：zip 内所有文本文件一起判，二进制/wasm 跳过。
+    // 放在建站记录 / 扣鹅币 / 逐文件上传之前，拒绝时零副作用。
+    const verdict = await guardSiteContent(env, textFilesFromProject(toUpload), {
+      slug: slugInput, type: 'project', userId
+    });
+    if (verdict.blocked) return guardResponse(verdict, corsHeaders, jsonResp);
 
     const overwrite = !!existing;
     const prefix = `${userId}/${slugInput}/`;

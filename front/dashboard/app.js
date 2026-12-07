@@ -67,6 +67,7 @@
                 radio.checked = on;
                 opt.classList.toggle('selected', on);
             });
+            positionTypePill(false);
         }
 
         function navigateTo(page) {
@@ -181,6 +182,30 @@
             if (!animate) { void pill.offsetWidth; pill.style.transition = ''; }
         }
 
+        /**
+         * 网站类型选中态滑块：与底部 tab 的 positionPill 同一套思路，
+         * 量测当前 .type-option.selected 的实际 rect，用 transform 平移 + width/height 过渡。
+         * 横排三列 / 竖排三行（≤600px）都由 rect 决定，不写死任何尺寸。
+         * 祖先 deploy-panel 处于 display:none 时 rect 全 0，直接跳过，
+         * 等面板显示后由 ResizeObserver 重算。
+         */
+        function positionTypePill(animate) {
+            const bar = document.getElementById('typeSelector');
+            const pill = document.getElementById('typePill');
+            const sel = bar && bar.querySelector('.type-option.selected');
+            if (!bar || !pill || !sel) return;
+            const b = bar.getBoundingClientRect();
+            const t = sel.getBoundingClientRect();
+            if (!t.width || !t.height) return;
+            const border = parseFloat(getComputedStyle(bar).borderLeftWidth) || 0;
+            if (!animate) pill.style.transition = 'none';
+            pill.style.width = t.width + 'px';
+            pill.style.height = t.height + 'px';
+            pill.style.transform = 'translate(' + (t.left - b.left - border) + 'px, ' + (t.top - b.top - border) + 'px)';
+            pill.classList.add('ready');
+            if (!animate) { void pill.offsetWidth; pill.style.transition = ''; }
+        }
+
         function animatePageIn(pageEl, tabKey) {
             if (!navReady) { navReady = true; lastTabKey = tabKey; return; }
             const dir = TAB_ORDER.indexOf(tabKey) >= TAB_ORDER.indexOf(lastTabKey) ? 1 : -1;
@@ -220,8 +245,26 @@
             const active = document.querySelector('.gh-tab.active');
             return active ? active.dataset.tab : 'home';
         }
-        window.addEventListener('resize', function () { positionPill(currentTabKey(), false); });
-        requestAnimationFrame(function () { positionPill(currentTabKey(), false); });
+        window.addEventListener('resize', function () {
+            positionPill(currentTabKey(), false);
+            positionTypePill(false);
+        });
+        requestAnimationFrame(function () {
+            positionPill(currentTabKey(), false);
+            positionTypePill(false);
+        });
+        // 部署页分步面板 display:none ↔ block、窄屏断点切换、字体加载后文字变宽，
+        // 都会让选项尺寸变化；观察容器实时重算，避免滑块停在旧位置。
+        (function watchTypePill() {
+            var bar = document.getElementById('typeSelector');
+            if (!bar) return;
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(function () { positionTypePill(false); }).observe(bar);
+            }
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(function () { positionTypePill(false); }).catch(function () {});
+            }
+        })();
 
         function showToast(msg, type = 'success') {
             const t = document.getElementById('toast');
@@ -1059,6 +1102,8 @@
             const radio = document.querySelector(`.type-option input[value="${type}"]`);
             radio.checked = true;
             radio.closest('.type-option').classList.add('selected');
+            // 紧跟选中态切换：后面的输入区/额度预览若抛异常，不影响滑块动画
+            positionTypePill(true);
 
             const htmlGroup = document.getElementById('html-input-group');
             const mdGroup = document.getElementById('md-input-group');
@@ -1106,6 +1151,7 @@
             }
             deployStep = next;
             updateDeployNav();
+            requestAnimationFrame(function () { positionTypePill(false); });
 
             if (next === 3) {
                 setTimeout(() => {

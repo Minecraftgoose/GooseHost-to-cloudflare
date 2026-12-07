@@ -6,6 +6,7 @@ import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
+import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 
 export async function handleUpdate(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
@@ -56,6 +57,14 @@ export async function handleUpdate(request, env, corsHeaders) {
       storageContent = mdInput;
       contentType = 'text/markdown; charset=utf-8';
     }
+
+    const scanFiles = isMd
+      ? [{ name: 'index.md', text: mdInput }, { name: 'index.html', text: html }]
+      : [{ name: 'index.html', text: htmlInput }];
+    const verdict = await guardSiteContent(env, scanFiles, {
+      slug: actualSlug, type: site.type, userId
+    });
+    if (verdict.blocked) return guardResponse(verdict, corsHeaders, jsonResp);
 
     const quota = quotaFor(site);
     const content = isMd ? mdInput : htmlInput;

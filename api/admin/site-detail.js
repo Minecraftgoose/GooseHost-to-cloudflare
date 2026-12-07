@@ -10,6 +10,7 @@
 import { jsonResp } from '../utils/response.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
+import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import {
   requireAdmin, requireWriteAdmin, publicUser, siteView, getUserBriefs,
 } from '../utils/admin-data.js';
@@ -99,6 +100,7 @@ export async function handleAdminSiteDetail(request, env, corsHeaders, slugEncod
   }
 }
 
+// 后台改站点内容也算写入口：管理员凭证一旦失陷，这里是能直接落恶意页面的路径。
 export async function handleAdminSiteUpdate(request, env, corsHeaders, slugEncoded) {
   const denied = await requireWriteAdmin(request, env, corsHeaders);
   if (denied) return denied;
@@ -135,6 +137,11 @@ export async function handleAdminSiteUpdate(request, env, corsHeaders, slugEncod
     if (typeof content !== 'string' || content.length > 500 * 1024) {
       return jsonResp({ error: '内容无效或超过 500KB' }, 400, corsHeaders);
     }
+
+    const verdict = await guardSiteContent(env, [{ name: field, text: content }], {
+      slug: slug, type: row.type, userId: 'admin'
+    });
+    if (verdict.blocked) return guardResponse(verdict, corsHeaders, jsonResp);
 
     const bucket = isMd ? 'md' : 'sites';
     const fileName = isMd ? 'index.md' : 'index.html';

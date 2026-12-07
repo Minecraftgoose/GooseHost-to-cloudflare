@@ -6,6 +6,7 @@ import { jsonResp } from '../utils/response.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
+import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -112,6 +113,14 @@ export async function handlePutProjectFile(request, env, corsHeaders, slug, relP
   try { body = await request.json(); } catch { return jsonResp({ error: '请求体无效' }, 400, corsHeaders); }
   const content = body?.content;
   if (typeof content !== 'string') return jsonResp({ error: '缺少 content 字段' }, 400, corsHeaders);
+
+  // 逐文件写入同样过两层检测；单文件未命中时，AI 层不会看到站点其它文件，
+  // 这是刻意的范围控制：避免每次改一个 css 都把整站源码外发一遍。
+  const verdict = await guardSiteContent(env, [{ name: rel, text: content }], {
+    slug, type: 'project', userId: auth.userId
+  });
+  if (verdict.blocked) return guardResponse(verdict, corsHeaders, jsonResp);
+
   const quota = quotaFor(auth.site);
   const size = utf8Bytes(content);
   const prefix = `${auth.site.owner_id}/${slug}/`;
