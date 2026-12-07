@@ -1501,6 +1501,7 @@
         }
 
         .type-selector {
+            position: relative;
             display: flex;
             gap: 4px;
             padding: 4px;
@@ -1508,7 +1509,38 @@
             border: 1px solid rgba(2, 255, 142, 0.15);
             border-radius: 999px;
         }
+        /* 选中态滑块：与底部 tab 的 .gh-tab-pill 同款，位置/尺寸由 JS 量测后平移，
+           横排三列、竖排三行（≤600px）都按实际 rect 贴合，resize 时无动画重算。 */
+        .type-pill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            border: 1px solid rgba(2, 255, 142, 0.34);
+            border-radius: 999px;
+            background: rgba(2, 255, 142, 0.16);
+            box-shadow: 0 0 18px rgba(2, 255, 142, 0.10);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0;
+            transition: transform 0.34s var(--ease-out),
+                        width 0.34s var(--ease-out),
+                        height 0.34s var(--ease-out),
+                        opacity 0.18s ease;
+        }
+        .type-pill.ready { opacity: 1; }
+        html[data-theme="light"] .type-pill {
+            background: rgba(0, 122, 66, 0.10);
+            border-color: rgba(0, 122, 66, 0.28);
+            box-shadow: 0 0 18px rgba(0, 122, 66, 0.08);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .type-pill { transition: opacity 0.18s ease; }
+        }
         .type-option {
+            position: relative;
+            z-index: 1;
             flex: 1;
             display: flex;
             flex-direction: column;
@@ -1525,9 +1557,17 @@
         .type-option:hover {
             background: rgba(2, 255, 142, 0.06);
         }
-        .type-option.selected {
-            background: rgba(2, 255, 142, 0.14);
-            box-shadow: inset 0 0 0 1px rgba(2, 255, 142, 0.4);
+        /* 选中项的高亮完全交给 pill，避免两层绿叠在一起 */
+        .type-option.selected,
+        .type-option.selected:hover {
+            background: transparent;
+        }
+        /* 竖排三行时容器不再是宽扁条，999px 圆角会被浏览器钳成大椭圆罩住三项；
+           统一改成圆角矩形，滑块随选项一起换圆角。放在基本规则之后以确保覆盖。 */
+        @media (max-width: 600px) {
+            .type-selector { border-radius: 20px; }
+            .type-option { border-radius: 14px; }
+            .type-pill { border-radius: 14px; }
         }
         .type-option i {
             font-size: 1.15rem;
