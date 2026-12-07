@@ -4,6 +4,7 @@
 /dashboard/*.js   /dashboard/:splat.js   200
 /dashboard/*.css  /dashboard/:splat.css  200
 /dashboard/*.json /dashboard/:splat.json 200
+/dashboard/*.svg  /dashboard/:splat.svg  200
 
 # ---------- Dashboard SPA 回退 ----------
 /dashboard /dashboard/ 301

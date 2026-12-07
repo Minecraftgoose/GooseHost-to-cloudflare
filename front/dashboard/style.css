@@ -2278,6 +2278,17 @@
         }
 
         /* ===== 鹅币 ===== */
+        /* 鹅币统一图标：coin.svg 自带黄色，不用再给字体图标着色 */
+        .gh-coin-ico {
+            display: inline-block;
+            width: 1.05em; height: 1.05em;
+            vertical-align: -0.2em;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+        html[data-theme="light"] .gh-coin-ico {
+            filter: drop-shadow(0 0 1px rgba(120,80,0,.45));
+        }
         .gh-coin-row {
             display: flex;
             align-items: center;
@@ -2287,7 +2298,7 @@
             border-top: 1px solid var(--border, rgba(2,255,142,0.12));
         }
         .gh-coin-balance { font-size: 0.88rem; color: var(--gh-fg, #eafff5); }
-        .gh-coin-balance i { color: #f5c542; margin-right: 0.35rem; }
+        .gh-coin-balance .gh-coin-ico { margin-right: 0.35rem; }
         .gh-checkin-btn { border: 1px solid var(--border-focus, rgba(2,255,142,0.55)); background: transparent; color: var(--accent, #02ff8e); white-space: nowrap; }
         .gh-checkin-btn:disabled { opacity: 0.45; cursor: default; }
 
@@ -2354,7 +2365,6 @@
         .gh-ledger-delta { font-size: 1rem; font-weight: 700; color: #02ff8e; white-space: nowrap; }
         .gh-ledger-delta.minus { color: #ff8a8a; }
 
-        html[data-theme="light"] .gh-coin-balance i { color: #b8860b; }
         html[data-theme="light"] .gh-sku-card { background: rgba(0,122,66,0.05); }
         html[data-theme="light"] .gh-shop-preview { background: rgba(0,0,0,0.04); }
         @media (max-width: 640px) {

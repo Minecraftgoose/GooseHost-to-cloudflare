@@ -105,6 +105,11 @@ button, input, select, textarea { font-family: inherit; font-size: 14px; }
     font-size: 13px; font-weight: 500;
     border: 1px solid transparent;
 }
+/* 鹅币统一图标：/dashboard/coin.svg，SVG 自带配色，不再给字体图标着色 */
+.gh-coin-ico { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.2em; object-fit: contain; flex-shrink: 0; }
+.gh-nav-item .gh-coin-ico { width: 18px; height: 18px; vertical-align: -0.28em; }
+.gh-empty .gh-coin-ico { width: 34px; height: 34px; opacity: .4; margin-bottom: 10px; }
+html[data-theme="light"] .gh-coin-ico { filter: drop-shadow(0 0 1px rgba(120,80,0,.45)); }
 .gh-nav-item i { width: 18px; text-align: center; }
 .gh-nav-item:hover { background: var(--gh-a-surface-2); color: var(--gh-a-text); text-decoration: none; }
 .gh-nav-item.active { background: var(--gh-a-accent-soft); color: var(--gh-a-accent); border-color: var(--gh-a-accent); text-decoration: none; }
