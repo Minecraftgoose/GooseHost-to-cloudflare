@@ -19,7 +19,7 @@ if (typeof getSvgPath === 'function') {
         { path: /^\/(?:index\.html)?$/, sel: '.glass-card, .tutorial-frame' },
         {
             path: /^\/dashboard(?:\/|$)/,
-            sel: '.card, .stat-card, .site-item, .dialog-card, .confirm-box, .cop-right-panel, .sidebar',
+            sel: '.card, .stat-card, .site-item, .dialog-card, .confirm-box, .cop-right-panel, .sidebar, .gh-showcase, .gh-showcase-slide',
             override: { '.cop-right-panel': [14, 14, 14, 14], '.sidebar': [0, 16, 16, 0] }
         },
         { path: /^\/admin(?:\/|$)/, sel: '.section, .stat-card, .modal' },
