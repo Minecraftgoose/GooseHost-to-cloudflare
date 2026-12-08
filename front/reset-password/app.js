@@ -23,6 +23,8 @@
             }
         });
 
+        const E = window.GHAuthErrors;
+
         async function submitReset() {
             const token = getToken();
             const password = document.getElementById('password').value;
@@ -35,20 +37,29 @@
 
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 提交中...';
+
+            let res;
             try {
-                const res = await fetch(API_URL + '/api/reset-password', {
+                res = await E.fetchWithTimeout(API_URL + '/api/reset-password', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ token, password })
                 });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || '重置失败');
-                document.getElementById('formBox').style.display = 'none';
-                document.getElementById('doneBox').style.display = 'block';
-                setTimeout(() => location.href = '../login/', 2200);
             } catch (err) {
-                showMsg(err.message, 'error');
+                showMsg(E.describeNetworkError(err), 'error');
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-check"></i> 重置密码';
+                return;
             }
+
+            const { data } = await E.readResponse(res);
+            if (!res.ok) {
+                showMsg(E.message(res, data, 'reset'), 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> 重置密码';
+                return;
+            }
+            document.getElementById('formBox').style.display = 'none';
+            document.getElementById('doneBox').style.display = 'block';
+            setTimeout(() => location.href = '../login/', 2200);
         }

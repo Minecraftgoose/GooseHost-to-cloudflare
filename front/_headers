@@ -180,6 +180,9 @@
 /auth-session.js
   Cache-Control: public, max-age=31536000, immutable
 
+/auth-errors.js
+  Cache-Control: public, max-age=31536000, immutable
+
 # ---------- 例外：会频繁改动的文件，绝不长缓存 ----------
 # 下面两条比 /dashboard/*.js 更具体，优先级更高。
 # showcase.js 是加图时唯一要改的脚本；/showcase/ 里的素材也常被替换。

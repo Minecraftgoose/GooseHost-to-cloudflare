@@ -1,4 +1,13 @@
-        const API_URL = 'https://page.goose.cc.cd';
+        const API_URL_FALLBACK = 'https://page.goose.cc.cd';
+        let API_URL = API_URL_FALLBACK;
+
+        // 与登录页一致：实例地址可能变，硬编码会让失败永远只能报「网络错误」
+        fetch(API_URL_FALLBACK + '/api/config')
+            .then(r => r.json())
+            .then(d => { if (d && d.apiUrl) { window.API_URL = d.apiUrl; API_URL = d.apiUrl; } })
+            .catch(() => {});
+
+        const E = window.GHAuthErrors;
 
         function activateDotBg() {
             const bgLayer = document.getElementById('bgLayer');
@@ -52,24 +61,33 @@
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 注册中...';
 
+            function resetBtn() {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-user-plus"></i> 注册';
+            }
+
+            let res;
             try {
-                const res = await fetch(API_URL + '/api/register', {
+                res = await E.fetchWithTimeout(API_URL + '/api/register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password, nickname })
                 });
-                const data = await res.json();
-                if (res.ok) {
-                    showMsg('注册成功！请查收验证邮件', 'success');
-                    setTimeout(() => location.href = '../login/', 2000);
-                } else {
-                    showMsg(data.msg || '注册失败', 'error');
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-user-plus"></i> 注册';
-                }
-            } catch (e) {
-                showMsg('网络错误', 'error');
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-user-plus"></i> 注册';
+            } catch (err) {
+                showMsg(E.describeNetworkError(err), 'error');
+                resetBtn();
+                return;
             }
+
+            // 后端返回 { error: '…' }，旧版只读 data.msg，于是所有具体原因
+            // 都被吞成一句「注册失败」。这里统一从全部字段里解析并翻译。
+            const { data } = await E.readResponse(res);
+            if (!res.ok) {
+                showMsg(E.message(res, data, 'register'), 'error');
+                resetBtn();
+                return;
+            }
+
+            showMsg('注册成功！请查收验证邮件', 'success');
+            setTimeout(() => location.href = '../login/', 2000);
         }

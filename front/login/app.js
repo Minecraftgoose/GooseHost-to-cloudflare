@@ -62,6 +62,14 @@
             el.className = 'msg ' + type;
         }
 
+        const E = window.GHAuthErrors;
+
+        function resetLoginBtn() {
+            const btn = document.getElementById('loginBtn');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> 登录';
+        }
+
         async function login() {
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
@@ -75,30 +83,40 @@
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 登录中...';
 
+            let res;
             try {
-                const res = await fetch(API_URL + '/auth/login', {
+                res = await E.fetchWithTimeout(API_URL + '/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password })
                 });
-
-                const data = await res.json();
-
-                if (!res.ok) {
-                    throw new Error(data.error_description || data.msg || '登录失败');
-                }
-
-                localStorage.setItem('sb_token', data.access_token);
-                localStorage.setItem('sb_user', JSON.stringify(data.user));
-                if (data.refresh_token) localStorage.setItem('sb_refresh_token', data.refresh_token);
-
-                showMsg('登录成功！', 'success');
-                setTimeout(() => location.href = '/dashboard', 600);
             } catch (err) {
-                showMsg(err.message, 'error');
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> 登录';
+                showMsg(E.describeNetworkError(err), 'error');
+                resetLoginBtn();
+                return;
             }
+
+            // 502 网关会返回 HTML 错误页，readResponse 内部吞掉解析异常，
+            // 不会再让 "Unexpected token '<'" 这种技术错误出现在用户界面上。
+            const { data } = await E.readResponse(res);
+
+            if (!res.ok) {
+                showMsg(E.message(res, data, 'login'), 'error');
+                resetLoginBtn();
+                return;
+            }
+            if (!data.access_token) {
+                showMsg('登录响应缺少访问令牌，请刷新页面重试', 'error');
+                resetLoginBtn();
+                return;
+            }
+
+            localStorage.setItem('sb_token', data.access_token);
+            localStorage.setItem('sb_user', JSON.stringify(data.user || { email }));
+            if (data.refresh_token) localStorage.setItem('sb_refresh_token', data.refresh_token);
+
+            showMsg('登录成功！', 'success');
+            setTimeout(() => location.href = '/dashboard', 600);
         }
 
         document.addEventListener('keypress', (e) => {
@@ -125,22 +143,31 @@
 
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发送中...';
+
+            let res;
             try {
-                const res = await fetch(API_URL + '/api/forgot-password', {
+                res = await E.fetchWithTimeout(API_URL + '/api/forgot-password', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email })
                 });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || '发送失败');
-                showForgotMsg(data.message || '重置邮件已发送，请查收', 'success');
-                btn.innerHTML = '<i class="fas fa-check"></i> 已发送';
-                setTimeout(hideForgot, 2600);
             } catch (err) {
-                showForgotMsg(err.message, 'error');
+                showForgotMsg(E.describeNetworkError(err), 'error');
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-paper-plane"></i> 发送重置邮件';
+                return;
             }
+
+            const { data } = await E.readResponse(res);
+            if (!res.ok) {
+                showForgotMsg(E.message(res, data, 'forgot'), 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> 发送重置邮件';
+                return;
+            }
+            showForgotMsg(data.message || '重置邮件已发送，请查收', 'success');
+            btn.innerHTML = '<i class="fas fa-check"></i> 已发送';
+            setTimeout(hideForgot, 2600);
         }
 
         /* ===== 安全通告走马灯（与 dashboard 同款：超宽才滚动、hover 暂停） ===== */
