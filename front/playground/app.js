@@ -17,6 +17,7 @@
         page: 1,
         hasMore: false,
         loading: false,
+        autoStreak: 0,            // 连续自动补页次数，防止哨兵常驻视口时无限连锁
         view: 'list',              // list | post | user
         postId: null,
         userId: null
@@ -24,6 +25,11 @@
 
     const $ = (s) => document.querySelector(s);
     const AI_NAME = '小鹅C';
+    let listEpoch = 0;            // 切 tab / 排序 / 搜索时递增，旧响应一律丢弃
+    // 这两个常量在 boot 阶段（bindGlobal → setupInfiniteScroll）就会用到，
+    // 必须定义在整段 IIFE 靠前处，否则会撞上 const 的暂性死区。
+    const AUTO_STREAK_MAX = 5;    // 哨兵常驻视口时最多连补 5 页，之后等真实滚动
+    const AUTO_ROOT_MARGIN = 500; // 提前半屏开始加载下一页
 
     function esc(v) {
         return String(v == null ? '' : v)
@@ -191,11 +197,12 @@
             e.preventDefault();
             submitSearch();
         });
-        // 加载更多
+        // 加载更多：按钮只作为「自动加载失败 / 浏览器不支持」时的重试与降级入口
         $('#loadMoreBtn').addEventListener('click', () => {
-            state.page += 1;
-            loadPosts(true);
+            state.autoStreak = 0;
+            loadNextPage();
         });
+        setupInfiniteScroll();
         // 发帖
         $('#btnPublishSite').addEventListener('click', () => openPostModal('site'));
         $('#btnNewPost').addEventListener('click', () => openPostModal('text'));
@@ -291,18 +298,80 @@
     }
 
     function reloadList() {
+        // 放弃仍在飞行的旧请求：切 tab / 排序 / 搜索时不能被 state.loading 挡掉
+        listEpoch += 1;
         state.page = 1;
+        state.hasMore = false;
+        state.loading = false;
+        state.autoStreak = 0;
         loadPosts(false);
+    }
+
+    // ------------------------------------------------------------ 自动分页
+    function showAutoStatus(text, spinning) {
+        const box = $('#pgAutoStatus');
+        if (!box) return;
+        $('#pgAutoText').textContent = text;
+        box.classList.toggle('is-idle', !spinning);
+        box.style.display = 'flex';
+    }
+    function hideAutoStatus() {
+        const box = $('#pgAutoStatus');
+        if (box) box.style.display = 'none';
+    }
+    function showRetry(text) {
+        const btn = $('#loadMoreBtn');
+        if (btn) { btn.textContent = text; btn.style.display = 'inline-flex'; }
+        hideAutoStatus();
+    }
+
+    function loadNextPage() {
+        if (state.view !== 'list' || state.loading || !state.hasMore) return;
+        if (state.autoStreak >= AUTO_STREAK_MAX) { showRetry('继续加载'); return; }
+        state.autoStreak += 1;
+        state.page += 1;
+        loadPosts(true);
+    }
+
+    function setupInfiniteScroll() {
+        const sentinel = $('#pgSentinel');
+        if (!sentinel) return;
+        if (typeof window.IntersectionObserver !== 'function') {
+            window.__pgNoAuto = true;   // 属性存在但不是构造函数时也要降级
+            return;
+        }
+        new IntersectionObserver(function (entries) {
+            if (!entries.some(e => e.isIntersecting)) return;
+            state.autoStreak = 0;       // 真实滚动进入底部，重置补页计数
+            loadNextPage();
+        }, { rootMargin: AUTO_ROOT_MARGIN + 'px 0px' }).observe(sentinel);
+    }
+
+    // 新一页内容太矮、哨兵仍在预加载区时，IO 不会再次触发（交叉状态没变），
+    // 这里补一次检查，避免首屏短内容卡在第一页。
+    function scheduleAutoCheck() {
+        if (!state.hasMore || state.loading || state.view !== 'list') return;
+        if (state.autoStreak >= AUTO_STREAK_MAX) { showRetry('继续加载'); return; }
+        const sentinel = $('#pgSentinel');
+        if (!sentinel) return;
+        setTimeout(function () {
+            if (!state.hasMore || state.loading || state.view !== 'list') return;
+            const r = sentinel.getBoundingClientRect();
+            if (r.top < window.innerHeight + AUTO_ROOT_MARGIN && r.bottom > 0) loadNextPage();
+        }, 120);
     }
 
     // ------------------------------------------------------------------ 列表
     async function loadPosts(append) {
         if (state.loading) return;
         state.loading = true;
+        const epoch = listEpoch;
+        const reqPage = state.page;
         const listEl = $('#postList');
         if (!append) listEl.innerHTML = '<div class="pg-skeleton"></div><div class="pg-skeleton"></div><div class="pg-skeleton"></div>';
         $('#loadMoreBtn').style.display = 'none';
         $('#listEnd').style.display = 'none';
+        if (append) showAutoStatus('正在加载更多…', true); else hideAutoStatus();
 
         if (state.tab === 'feed' && !token) {
             listEl.innerHTML = `<div class="pg-empty"><i class="fas fa-user-group"></i>
@@ -313,7 +382,7 @@
         }
 
         const params = new URLSearchParams({
-            page: String(state.page), limit: '20', sort: state.sort
+            page: String(reqPage), limit: '20', sort: state.sort
         });
         if (state.tab === 'site' || state.tab === 'text') params.set('kind', state.tab);
         if (state.q) params.set('q', state.q);
@@ -321,21 +390,31 @@
         const path = state.tab === 'feed' ? '/api/play/feed' : '/api/play/posts';
         const r = await api(path + '?' + params.toString());
 
+        // 列表条件已变，这次响应作废；state.loading 由新请求继续持有
+        if (epoch !== listEpoch) return;
+        state.loading = false;
+
         if (!r.ok || !r.data) {
-            listEl.innerHTML = `<div class="pg-empty"><i class="fas fa-triangle-exclamation"></i>${esc((r.data && r.data.error) || '加载失败')}</div>`;
-            state.loading = false;
+            if (append) {
+                // 追加失败不清空已有卡片，回退页码并留一个可点击的重试入口
+                state.page = reqPage - 1;
+                showRetry('加载失败，点击重试');
+            } else {
+                listEl.innerHTML = `<div class="pg-empty"><i class="fas fa-triangle-exclamation"></i>${esc((r.data && r.data.error) || '加载失败')}</div>`;
+            }
             return;
         }
 
         const posts = r.data.posts || [];
         state.hasMore = !!(r.data.pagination && r.data.pagination.has_more);
+        if (append && !posts.length) state.hasMore = false;   // 空页即到底，防止无限请求
 
         if (!append && !posts.length) {
             const tip = state.tab === 'feed'
                 ? '你关注的人还没发过帖，去广场逛逛吧'
                 : (state.q ? '没有搜到相关内容' : '广场还很安静，来发第一条吧');
             listEl.innerHTML = `<div class="pg-empty"><i class="fas fa-feather"></i>${esc(tip)}</div>`;
-            state.loading = false;
+            hideAutoStatus();
             return;
         }
 
@@ -346,10 +425,16 @@
         if (!append) listEl.innerHTML = '';
         while (frag.firstChild) listEl.appendChild(frag.firstChild);
 
-        if (state.hasMore) $('#loadMoreBtn').style.display = 'inline-flex';
-        else if (posts.length) $('#listEnd').style.display = 'block';
-
-        state.loading = false;
+        if (state.hasMore) {
+            if (window.__pgNoAuto) showRetry('加载更多');
+            else showAutoStatus('下滑自动加载更多', false);
+            scheduleAutoCheck();
+        } else if (posts.length) {
+            hideAutoStatus();
+            $('#listEnd').style.display = 'block';
+        } else {
+            hideAutoStatus();
+        }
     }
 
     function postCardHtml(p) {

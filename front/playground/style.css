@@ -454,6 +454,23 @@ html[data-theme="light"][data-page="playground"] .pg-btn.pg-fab::after {
 .pg-empty i { font-size: 34px; margin-bottom: 12px; display: block; opacity: .5; }
 .pg-end { text-align: center; color: var(--text-3); font-size: 13px; padding: 18px 0; }
 .pg-load-more { text-align: center; }
+.pg-sentinel { height: 1px; }
+.pg-auto-status {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 18px 0; color: var(--text-3); font-size: 13px;
+}
+.pg-auto-status.is-idle .pg-auto-spinner { display: none; }
+.pg-auto-spinner {
+    width: 14px; height: 14px; flex: none;
+    border: 2px solid rgba(2, 255, 142, 0.22);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: pgAutoSpin 0.75s linear infinite;
+}
+@keyframes pgAutoSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .pg-auto-spinner { animation-duration: 1.6s; }
+}
 
 .pg-skeleton {
     height: 128px; border-radius: 32px;

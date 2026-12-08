@@ -22,7 +22,7 @@
     <meta name="theme-color" content="#0a0a0a">
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="/playground/style.css?v=20261202d">
+    <link rel="stylesheet" href="/playground/style.css?v=20261207c">
     <link rel="stylesheet" href="../theme.css">
 </head>
 <body>
@@ -60,8 +60,13 @@
                 </div>
 
                 <div class="pg-load-more">
+                    <div id="pgAutoStatus" class="pg-auto-status" style="display:none;">
+                        <span class="pg-auto-spinner" aria-hidden="true"></span>
+                        <span id="pgAutoText">下滑自动加载更多</span>
+                    </div>
                     <button id="loadMoreBtn" class="pg-btn ghost" style="display:none;">加载更多</button>
                     <div id="listEnd" class="pg-end" style="display:none;">—— 到底啦 ——</div>
+                    <div id="pgSentinel" class="pg-sentinel" aria-hidden="true"></div>
                 </div>
             </div>
 
@@ -124,8 +129,8 @@
 
     <div id="toast" class="pg-toast"></div>
 
-    <script type="module" src="/squircle.js"></script>
-    <script src="/playground/app.js?v=20261202d"></script>
+    <script type="module" src="/squircle.js?v=20261207c"></script>
+    <script src="/playground/app.js?v=20261207c"></script>
 <script src="../theme.js"></script>
 </body>
 </html>
