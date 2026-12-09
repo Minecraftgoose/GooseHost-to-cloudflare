@@ -75,32 +75,83 @@
     document.body.appendChild(btn);
   }
 
+  var COLLISION_GAP = 12;
+
+  /**
+   * 右下角可能还有别的悬浮件（发布球、第三方客服挂件等），叠在一起会互相挡住。
+   *
+   * 旧实现有两个坑：
+   *   1) 把 .bg-layer / .pg-modal 这类 position:fixed; inset:0 的全屏层也当成
+   *      「挂件」，于是 clash 恒为 true；
+   *   2) 命中后一律把按钮写死成 bottom:70px，而广场的第二个发布球正好在
+   *      72~120px —— 本来不撞，反倒被自己挪过去压在别人身上。
+   *
+   * 现在改成：先排除全屏层、遮罩、pointer-events:none 的装饰层，只收集
+   * 右下角这一列真正可交互的 fixed 元素；再从各页面 CSS 给出的设计位置出发，
+   * 迭代把自己抬到所有相交挂件中最靠上那个的上方，留 12px 间距。
+   * 各页面已经为按钮留好了位置（广场 18px、dashboard 手机 92px），
+   * 正常情况下一次都不用挪。
+   */
   function avoidCollision() {
-    // 右下角可能已有别的悬浮件（如第三方客服/反馈挂件），叠在一起会互相挡住。
-    // 检测后把自己上移一格，避免遮挡。
     var btn = document.getElementById('ghThemeToggle');
     if (!btn) return;
-    var box = btn.getBoundingClientRect();
-    var clash = false;
+    // 先清掉上次写的内联值，读回当前页面 CSS 的设计位置
+    btn.style.bottom = '';
+    var base = parseFloat(getComputedStyle(btn).bottom) || 18;
+    var h = btn.offsetHeight || 38;
+    var w = btn.offsetWidth || 38;
+    var left = btn.getBoundingClientRect().left;
+    var widgets = [];
+
     Array.prototype.forEach.call(document.querySelectorAll('body *'), function (el) {
       if (el === btn || btn.contains(el)) return;
       var cs = getComputedStyle(el);
-      if (cs.position !== 'fixed' || cs.display === 'none' || +cs.opacity === 0) return;
+      if (cs.position !== 'fixed' || cs.display === 'none' ||
+          cs.visibility === 'hidden' || +cs.opacity === 0) return;
       var r = el.getBoundingClientRect();
       if (r.width < 8 || r.height < 8) return;
-      if (r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return;
-      clash = true;
+      // 全屏背景 / 弹窗遮罩不算悬浮挂件
+      if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) return;
+      // 纯装饰、不可点击的层（点阵背景、toast 等）也不算
+      if (cs.pointerEvents === 'none') return;
+      // 只关心右下角这一列
+      if (r.right < left - 40 || r.top > innerHeight) return;
+      widgets.push(r);
     });
-    btn.style.bottom = clash ? '70px' : '';
+
+    var bottom = base;
+    for (var pass = 0; pass < 8; pass++) {
+      var top = innerHeight - bottom - h;
+      var box = { left: left, right: left + w, top: top, bottom: top + h };
+      var hitTop = Infinity;
+      widgets.forEach(function (r) {
+        if (r.right < box.left || r.left > box.right ||
+            r.bottom < box.top || r.top > box.bottom) return;
+        if (r.top < hitTop) hitTop = r.top;
+      });
+      if (hitTop === Infinity) break;
+      // 抬到相交挂件中最靠上那个的上方
+      bottom = innerHeight - hitTop + COLLISION_GAP;
+    }
+    bottom = Math.min(bottom, innerHeight - h - 8);
+    btn.style.bottom = bottom > base + 1 ? bottom + 'px' : '';
   }
+
+  var resizeTimer = null;
 
   function init() {
     apply();
     buildButton();
     apply();
-    // 外部悬浮件加载较慢，延后再判一次
+    // 外部悬浮件 / 发布球可能晚于本脚本出现，延后再判几次
+    setTimeout(avoidCollision, 300);
     setTimeout(avoidCollision, 800);
     setTimeout(avoidCollision, 2500);
+    // 横竖屏切换、窗口缩放后重新量测
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(avoidCollision, 150);
+    });
 
     if (mql) {
       var onChange = function () { if (readMode() === 'system') apply(); };

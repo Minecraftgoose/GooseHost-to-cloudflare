@@ -10,6 +10,9 @@
 import { jsonResp } from '../utils/response.js';
 import { checkRateLimit } from '../utils/rate-limit.js';
 import { assertEmailAllowed } from './email-guard.js';
+import {
+  duplicateEmailMessage, hasDuplicateEmailError, isObfuscatedSignup,
+} from '../utils/signup-guard.js';
 
 export async function handleSignup(request, env, corsHeaders) {
   const rl = await checkRateLimit(request, env, 'reg_ip');
@@ -60,7 +63,18 @@ export async function handleSignup(request, env, corsHeaders) {
     const supabaseData = await supabaseRes.json();
 
     if (!supabaseRes.ok) {
-      return jsonResp({ error: supabaseData.msg || supabaseData.message || '注册失败' }, 400, corsHeaders);
+      if (hasDuplicateEmailError(supabaseData)) {
+        return jsonResp({ error: duplicateEmailMessage(), code: 'EMAIL_ALREADY_REGISTERED' }, 409, corsHeaders);
+      }
+      // 保留原始状态码：429 限流被压成 400 会让前端给不出「等多久」
+      return jsonResp({
+        error: supabaseData.msg || supabaseData.message || supabaseData.error || '注册失败'
+      }, supabaseRes.status, corsHeaders);
+    }
+
+    // 与 /api/register 同口径：Confirm email 开启时重复邮箱是 200 假成功
+    if (isObfuscatedSignup(supabaseData)) {
+      return jsonResp({ error: duplicateEmailMessage(), code: 'EMAIL_ALREADY_REGISTERED' }, 409, corsHeaders);
     }
 
     return jsonResp({ success: true, message: '验证邮件发给你了，请查收' }, 200, corsHeaders);

@@ -16,6 +16,7 @@
 /dashboard/settings/safe /dashboard/ 200
 /dashboard/settings/apikeys /dashboard/ 200
 /dashboard/settings/shop /dashboard/ 200
+/dashboard/settings/shop/* /dashboard/ 200
 /dashboard/settings/coins /dashboard/ 200
 /dashboard/account /dashboard/ 200
 /dashboard/copilot /dashboard/ 200

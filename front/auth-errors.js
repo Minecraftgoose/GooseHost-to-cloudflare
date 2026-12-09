@@ -17,12 +17,17 @@
 (function (global) {
     'use strict';
 
+    // 重复注册一律走中性口径：不确认邮箱是否注册过，保留防邮箱枚举保护。
+    // 与后端 api/utils/signup-guard.js 的 DUPLICATE_EMAIL_MESSAGE 保持一致。
+    var DUPLICATE_HINT =
+        '若该邮箱已注册，请直接登录或使用「忘记密码」重置；若尚未注册，请查收验证邮件';
+
     // 英文 / 技术码 → 可行动的中文。顺序即优先级：具体规则放前面。
     var PHRASES = [
         [/maintenance|维护中|写入功能暂时关闭|service maintenance/i, '服务维护中，写入功能暂时关闭，请稍后再试'],
         [/invalid login credentials|invalid_grant|wrong password|incorrect password|invalid password|bad credentials/i, '邮箱或密码错误，请检查后重试'],
         [/email not confirmed|email_not_confirmed|email address not confirmed|confirm your email|please verify your email/i, '邮箱尚未验证，请先查收验证邮件完成验证'],
-        [/user already registered|already registered|already exists|user_exists|email already in use|duplicate key|duplicate.*email/i, '该邮箱已注册，请直接登录，或使用「忘记密码」重置'],
+        [/user already registered|already registered|already exists|user_exists|email already in use|duplicate key|duplicate.*email/i, DUPLICATE_HINT],
         [/user not found|user_not_found/i, '账号不存在或已被注销'],
         [/user is banned|has been banned|user_banned|account.*disabled/i, '该账号已被停用，如有疑问请联系 support@mail.goose.cc.cd'],
         [/password should be at least|password.*at least \d+ characters|password.*too short/i, '密码长度不符合要求，请至少输入 6 位'],
@@ -129,7 +134,7 @@
         }
         if (status === 403) return '访问被拒绝，如被误拦请联系 support@mail.goose.cc.cd';
         if (status === 404) return '接口不存在，请刷新页面后重试';
-        if (status === 409) return '该邮箱已注册，请直接登录，或使用「忘记密码」重置';
+        if (status === 409) return DUPLICATE_HINT;
         if (status === 413) return '提交内容过大，请缩减后重试';
         if (status === 400 || status === 422) {
             return a === 'register' ? '注册信息不符合要求，请检查后重试'
