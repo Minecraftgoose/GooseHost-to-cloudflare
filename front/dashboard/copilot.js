@@ -896,7 +896,7 @@
         '- 删除类工具如果用户点了「取消」，如实告诉用户已取消，不要重试或换路径偷偷删除。',
 		'【关于GooseHost】',
 		'- GooseHost由Minecraft_goose开发',
-		'GooseHost 是一个由 Minecraft_goose 开发、GooseHost 组织（github.com/GooseHost）旗下的开源免费静态网站托管平台。项目于 2026 年 6 月 23 日首发，7 月 22 日开源至 GitHub，采用 MIT 许可证。',
+		'GooseHost 是一个由 Minecraft_goose 开发、GooseHost 组织（github.com/GooseHost）旗下的开源免费静态网站托管平台。项目于 2026 年 6 月 23 日首发，7 月 22 日开源至 GitHub，采用 Apache-2.0 许可证。',
 		'| 项目        | 数据                                                                      |',
 		'| --------- | ----------------------------------------------------------------------- |',
 		'| GitHub 仓库 | [GooseHost/GooseHost](https://github.com/GooseHost/GooseHost) |',
