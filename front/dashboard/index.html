@@ -61,7 +61,7 @@
     <!-- 全部用根绝对路径：本页会被 200 rewrite 到 /dashboard/deploy、/dashboard/mysite/xxx 等
          不同深度的 URL，相对路径会随地址栏变化而解析错。带 ?v= 的资源在 _headers 里长缓存，
          改内容时把版本号 +1 即可让浏览器拿新文件。 -->
-    <link rel="stylesheet" href="/dashboard/style.css?v=20261209b">
+    <link rel="stylesheet" href="/dashboard/style.css?v=20261209e">
     <link rel="stylesheet" href="/dashboard/copilot.css?v=20261125">
     <link rel="stylesheet" href="/theme.css?v=20261209c">
 </head>
@@ -528,34 +528,48 @@
             </div>
 
             <div class="page" id="page-shop">
-                <div class="page-header">
-                    <button class="btn gh-back-btn" onclick="navigateTo('me')"><i class="fas fa-arrow-left"></i> 返回我的</button>
-                    <h1 class="page-title">鹅币商店</h1>
-                    <p class="page-desc">当前余额 <span id="shopBalance">0</span> 鹅币 · 签到每天可领</p>
+                <div class="page-header gh-shop-header">
+                    <div class="gh-shop-header-main">
+                        <button class="btn gh-back-btn" onclick="navigateTo('me')"><i class="fas fa-arrow-left"></i> 返回我的</button>
+                        <h1 class="page-title">鹅币商店</h1>
+                        <p class="page-desc">当前余额 <span id="shopBalance">0</span> <img src="/dashboard/coin.svg" class="gh-coin-ico" alt="" aria-hidden="true"> · 签到每天可领</p>
+                    </div>
+                    <div class="gh-shop-tools">
+                        <button type="button" class="gh-shop-tool" data-shop-tool="ledger" onclick="shopTab('ledger')"><i class="fas fa-receipt" aria-hidden="true"></i> 明细</button>
+                        <button type="button" class="gh-shop-tool gh-shop-tool-primary" data-shop-tool="checkin" onclick="shopTab('checkin')"><i class="fas fa-calendar-check" aria-hidden="true"></i> 签到</button>
+                    </div>
                 </div>
 
-                <!-- 商店内层 SPA：二级路由 /dashboard/settings/shop[/buy|/ledger|/checkin]
-                     子视图切换只换 URL 与面板，不触发外层 dashboard 的整页导航。 -->
-                <div class="shop-tabbar" id="shopTabbar" role="tablist" aria-label="鹅币商店分区">
+                <!-- 商店内层 SPA：四个商品品类各有二级 URL 与历史记录；
+                     明细 / 签到是页头工具入口，不占分类 tab。 -->
+                <div class="shop-tabbar" id="shopTabbar" role="tablist" aria-label="商品分类">
                     <span class="shop-tab-pill" id="shopTabPill" aria-hidden="true"></span>
-                    <button type="button" class="shop-tab active" data-shop-sub="buy" role="tab" aria-selected="true" aria-controls="shopViewBuy">
-                        <i class="fas fa-store" aria-hidden="true"></i><span>选购</span>
+                    <button type="button" class="shop-tab active" data-shop-sub="quota" role="tab" aria-selected="true" aria-controls="shopViewQuota">
+                        <i class="fas fa-database" aria-hidden="true"></i><span>站点扩容</span>
                     </button>
-                    <button type="button" class="shop-tab" data-shop-sub="ledger" role="tab" aria-selected="false" aria-controls="shopViewLedger">
-                        <i class="fas fa-receipt" aria-hidden="true"></i><span>明细</span>
+                    <button type="button" class="shop-tab" data-shop-sub="avatar" role="tab" aria-selected="false" aria-controls="shopViewAvatar">
+                        <i class="fas fa-id-badge" aria-hidden="true"></i><span>头像框</span>
                     </button>
-                    <button type="button" class="shop-tab" data-shop-sub="checkin" role="tab" aria-selected="false" aria-controls="shopViewCheckin">
-                        <i class="fas fa-calendar-check" aria-hidden="true"></i><span>签到</span>
+                    <button type="button" class="shop-tab" data-shop-sub="pin" role="tab" aria-selected="false" aria-controls="shopViewPin">
+                        <i class="fas fa-thumbtack" aria-hidden="true"></i><span>置顶</span>
+                    </button>
+                    <button type="button" class="shop-tab" data-shop-sub="skin" role="tab" aria-selected="false" aria-controls="shopViewSkin">
+                        <i class="fas fa-palette" aria-hidden="true"></i><span>皮肤</span>
                     </button>
                 </div>
 
-                <div class="shop-view active" id="shopViewBuy" data-shop-view="buy" role="tabpanel">
-                    <div class="gh-sku-grid" id="skuGrid"><div class="loading">载入中…</div></div>
-                    <div class="card gh-sub-card" id="skuBuyPanel" style="display:none; margin-top:1rem;">
+                <button type="button" class="gh-shop-back" id="shopBackBtn" onclick="shopTab('quota')">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> 返回商品分类
+                </button>
+
+                <!-- ① 站点扩容：唯一已上架品类 -->
+                <div class="shop-view active" id="shopViewQuota" data-shop-view="quota" role="tabpanel">
+                    <div class="card gh-sub-card" id="skuBuyPanel">
                         <div class="gh-sub-toolbar">
-                            <span>站点扩容</span>
+                            <span><i class="fas fa-database" aria-hidden="true"></i> 站点扩容</span>
                             <span id="shopQuotaTag"></span>
                         </div>
+                        <div class="gh-shop-muted">用鹅币给站点加额度，部署时也可以直接补齐。</div>
                         <div class="gh-field">
                             <label for="shopSite">选择站点</label>
                             <select id="shopSite" class="gh-input"></select>
@@ -569,6 +583,67 @@
                     </div>
                 </div>
 
+                <!-- ② 头像框 -->
+                <div class="shop-view" id="shopViewAvatar" data-shop-view="avatar" role="tabpanel">
+                    <div class="card gh-sub-card gh-category-card">
+                        <div class="gh-category-hero">
+                            <span class="gh-category-icon"><i class="fas fa-id-badge" aria-hidden="true"></i></span>
+                            <div class="gh-category-head">
+                                <div class="gh-category-title">头像框</div>
+                                <div class="gh-category-sub">给广场资料卡里的头像加一圈装饰</div>
+                            </div>
+                            <span class="gh-category-badge">筹备中</span>
+                        </div>
+                        <div class="gh-shop-muted">换上季节限定或活动纪念款，在广场里一眼就能被认出来。兑换后可在「编辑资料」里随时切换。</div>
+                        <div class="gh-category-features">
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 多款样式轮换</span>
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 鹅币直接兑换</span>
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 随时切换与卸下</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ③ 置顶 -->
+                <div class="shop-view" id="shopViewPin" data-shop-view="pin" role="tabpanel">
+                    <div class="card gh-sub-card gh-category-card">
+                        <div class="gh-category-hero">
+                            <span class="gh-category-icon"><i class="fas fa-thumbtack" aria-hidden="true"></i></span>
+                            <div class="gh-category-head">
+                                <div class="gh-category-title">置顶</div>
+                                <div class="gh-category-sub">把站点或广场帖子放到更显眼的位置</div>
+                            </div>
+                            <span class="gh-category-badge">筹备中</span>
+                        </div>
+                        <div class="gh-shop-muted">按天兑换展示位，到期自动恢复，不改动站点内容。适合新站上线、活动公告或想多露脸的帖子。</div>
+                        <div class="gh-category-features">
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 按天计费</span>
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 到期自动取消</span>
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 站点与帖子通用</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ④ 皮肤 -->
+                <div class="shop-view" id="shopViewSkin" data-shop-view="skin" role="tabpanel">
+                    <div class="card gh-sub-card gh-category-card">
+                        <div class="gh-category-hero">
+                            <span class="gh-category-icon"><i class="fas fa-palette" aria-hidden="true"></i></span>
+                            <div class="gh-category-head">
+                                <div class="gh-category-title">皮肤</div>
+                                <div class="gh-category-sub">给个人主页换一套配色与背景</div>
+                            </div>
+                            <span class="gh-category-badge">筹备中</span>
+                        </div>
+                        <div class="gh-shop-muted">深浅色各自成套，兑换后整套生效；不影响站点里你自己写的 HTML/CSS，只改资料页的外观。</div>
+                        <div class="gh-category-features">
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 成套配色与背景</span>
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 深浅色自适应</span>
+                            <span><i class="fas fa-check" aria-hidden="true"></i> 不影响站点内容</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 工具视图：鹅币明细 -->
                 <div class="shop-view" id="shopViewLedger" data-shop-view="ledger" role="tabpanel">
                     <div class="card gh-sub-card">
                         <div class="gh-coin-summary gh-coin-summary-shared" id="coinSummary"></div>
@@ -577,6 +652,7 @@
                     </div>
                 </div>
 
+                <!-- 工具视图：签到 -->
                 <div class="shop-view" id="shopViewCheckin" data-shop-view="checkin" role="tabpanel">
                     <div class="card gh-sub-card">
                         <div class="gh-coin-summary gh-coin-summary-shared" id="shopCheckinSummary"></div>
@@ -587,7 +663,7 @@
                     </div>
                     <div class="card gh-sub-card gh-shop-help">
                         <div class="gh-sub-toolbar"><span>鹅币怎么花</span></div>
-                        <div class="gh-sub-note">在「选购」里挑站点扩容，1 鹅币约可换 100KB 额度；也可以在部署页直接补齐额度。</div>
+                        <div class="gh-sub-note">在「站点扩容」里挑站点加额度；也可以在部署页直接补齐额度。</div>
                         <div class="gh-sub-note">「明细」能看到最近 20 条获取与消耗记录，余额和连签天数在这里实时同步。</div>
                     </div>
                 </div>
@@ -771,7 +847,7 @@
 
     <script type="module" src="/squircle.js?v=20261207c"></script>
     <script src="/auth-session.js?v=20261125"></script>
-    <script src="/dashboard/app.js?v=20261209b"></script>
+    <script src="/dashboard/app.js?v=20261209e"></script>
     <!-- showcase.js 是加图时唯一要动的文件，故意不带版本号：
          _headers 对它用 must-revalidate，改完刷新就生效，不用同步改 index.html。 -->
     <script src="/dashboard/showcase.js"></script>
