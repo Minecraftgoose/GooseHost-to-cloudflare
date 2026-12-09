@@ -2389,7 +2389,7 @@
            二级 tabbar 与底部 tab 同款滑块动画；子视图切换不触发外层页面导航。 */
         .shop-tabbar {
             position: relative;
-            display: grid; grid-template-columns: repeat(3, 1fr);
+            display: grid; grid-template-columns: repeat(4, 1fr);
             gap: 0; padding: 4px; margin-bottom: 1.1rem;
             border-radius: 999px;
             border: 1px solid var(--border, rgba(2,255,142,0.2));
@@ -2440,4 +2440,72 @@
         @media (prefers-reduced-motion: reduce) {
             .shop-tab-pill { transition: opacity 0.2s ease; }
             .shop-view.active { animation: none; }
+        }
+
+        /* ===== 商店：页头工具入口 / 分类返回 / 未上架品类 ===== */
+        .gh-shop-header {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 1rem; flex-wrap: wrap;
+        }
+        .gh-shop-header-main { flex: 1 1 260px; min-width: 0; }
+        .gh-shop-tools { display: flex; gap: 0.5rem; flex: 0 0 auto; padding-top: 0.2rem; }
+        .gh-shop-tool {
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+            padding: 0.45rem 0.85rem; border-radius: 999px;
+            border: 1px solid var(--border, rgba(2,255,142,0.22));
+            background: rgba(2,255,142,0.05); color: var(--gh-fg-2, rgba(255,255,255,0.7));
+            font-family: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        }
+        .gh-shop-tool:hover { background: rgba(2,255,142,0.12); color: var(--gh-fg, #eafff5); }
+        .gh-shop-tool.active {
+            background: var(--accent, #02ff8e); border-color: var(--accent, #02ff8e); color: #04150c;
+        }
+        .gh-shop-tool-primary { border-color: var(--accent, #02ff8e); }
+        .gh-shop-tool i { font-size: 0.8rem; }
+        .gh-shop-back {
+            display: none; align-items: center; gap: 0.45rem;
+            margin: 0 0 1rem; padding: 0.4rem 0.9rem; border-radius: 999px;
+            border: 1px solid var(--border, rgba(2,255,142,0.2));
+            background: transparent; color: var(--gh-fg-3, rgba(255,255,255,0.6));
+            font-family: inherit; font-size: 0.82rem; cursor: pointer;
+        }
+        .gh-shop-back.active { display: inline-flex; }
+        .gh-shop-back:hover { color: var(--gh-fg, #eafff5); }
+        .shop-tabbar.shop-tools-mode { opacity: 0.5; }
+
+        .gh-category-card { display: flex; flex-direction: column; gap: 1rem; }
+        .gh-category-hero { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
+        .gh-category-icon {
+            flex: 0 0 auto; width: 46px; height: 46px; border-radius: 14px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 1.25rem; color: var(--accent, #02ff8e);
+            background: rgba(2,255,142,0.09); border: 1px solid rgba(2,255,142,0.2);
+        }
+        .gh-category-head { flex: 1 1 180px; min-width: 0; }
+        .gh-category-title { font-size: 1.05rem; font-weight: 700; color: var(--gh-fg, #eafff5); }
+        .gh-category-sub { font-size: 0.8rem; color: var(--gh-fg-3, rgba(255,255,255,0.5)); margin-top: 0.15rem; }
+        .gh-category-badge {
+            flex: 0 0 auto; padding: 0.25rem 0.7rem; border-radius: 999px;
+            font-size: 0.72rem; font-weight: 700;
+            background: rgba(255,184,77,0.14); color: #ffb84d;
+            border: 1px solid rgba(255,184,77,0.32);
+        }
+        .gh-category-features {
+            display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem;
+            font-size: 0.8rem; color: var(--gh-fg-2, rgba(255,255,255,0.65));
+        }
+        .gh-category-features i { color: var(--accent, #02ff8e); margin-right: 0.3rem; }
+        html[data-theme="light"] .gh-category-icon { background: rgba(0,122,66,0.07); }
+        html[data-theme="light"] .gh-category-badge {
+            background: rgba(138,90,0,0.10); color: #8a5a00; border-color: rgba(138,90,0,0.25);
+        }
+        html[data-theme="light"] .gh-shop-tool { background: rgba(0,122,66,0.05); }
+        @media (max-width: 640px) {
+            .gh-shop-tools { width: 100%; padding-top: 0.4rem; }
+            .gh-shop-tool { flex: 1 1 0; }
+            .gh-category-icon { width: 40px; height: 40px; font-size: 1.1rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .gh-shop-tool { transition: none; }
         }

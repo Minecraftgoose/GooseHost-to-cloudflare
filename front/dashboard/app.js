@@ -41,13 +41,20 @@
         let currentPage = 'overview';
 
         /* 商店内层 SPA：外层 page-shop 不动，二级视图各自有 URL 与历史记录。 */
-        const SHOP_SUBS = ['buy', 'ledger', 'checkin'];
-        let currentShopSub = 'buy';
+        const SHOP_CATEGORY_SUBS = ['quota', 'avatar', 'pin', 'skin'];
+        const SHOP_TOOL_SUBS = ['ledger', 'checkin'];
+        const SHOP_SUBS = SHOP_CATEGORY_SUBS.concat(SHOP_TOOL_SUBS);
+        const SHOP_ALIASES = { buy: 'quota' };
+        let currentShopSub = 'quota';
+
+        function normalizeShopSub(sub) {
+            if (!sub) return 'quota';
+            if (SHOP_ALIASES[sub]) return SHOP_ALIASES[sub];
+            return SHOP_SUBS.includes(sub) ? sub : 'quota';
+        }
 
         function shopUrl(sub) {
-            return sub && sub !== 'buy' && SHOP_SUBS.includes(sub)
-                ? '/dashboard/settings/shop/' + sub
-                : '/dashboard/settings/shop';
+            return '/dashboard/settings/shop/' + normalizeShopSub(sub);
         }
 
         /**
@@ -86,7 +93,8 @@
             const bar = document.getElementById('shopTabbar');
             const pill = document.getElementById('shopTabPill');
             const sel = bar && bar.querySelector('.shop-tab.active');
-            if (!bar || !pill || !sel) return;
+            if (!bar || !pill) return;
+            if (!sel) { bar.classList.remove('pill-ready'); return; }
             const b = bar.getBoundingClientRect();
             const t = sel.getBoundingClientRect();
             if (!t.width || !t.height) return;
@@ -101,25 +109,37 @@
         }
 
         function setShopView(sub, animate) {
-            const safe = SHOP_SUBS.includes(sub) ? sub : 'buy';
+            const safe = normalizeShopSub(sub);
+            const isTool = SHOP_TOOL_SUBS.includes(safe);
             currentShopSub = safe;
             document.querySelectorAll('.shop-tab').forEach(t => {
-                const on = t.getAttribute('data-shop-sub') === safe;
+                const on = !isTool && t.getAttribute('data-shop-sub') === safe;
                 t.classList.toggle('active', on);
                 t.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             document.querySelectorAll('.shop-view').forEach(v => {
                 v.classList.toggle('active', v.getAttribute('data-shop-view') === safe);
             });
-            // 点击切 tab 时滑块滑过去；首次进入 / resize 时直接就位，不做无谓位移
-            requestAnimationFrame(() => positionShopPill(!!animate));
-            if (safe === 'buy') loadShop();
+            // 工具视图（明细 / 签到）不属于任何商品分类：收起滑块、显示返回条
+            const bar = document.getElementById('shopTabbar');
+            const back = document.getElementById('shopBackBtn');
+            if (bar) {
+                bar.classList.toggle('shop-tools-mode', isTool);
+                if (isTool) bar.classList.remove('pill-ready');
+            }
+            if (back) back.classList.toggle('active', isTool);
+            document.querySelectorAll('[data-shop-tool]').forEach(b => {
+                b.classList.toggle('active', b.getAttribute('data-shop-tool') === safe);
+            });
+            // 点击切分类时滑块滑过去；首次进入 / resize 时直接就位
+            if (!isTool) requestAnimationFrame(() => positionShopPill(!!animate));
+            if (safe === 'quota') loadShop();
             if (safe === 'ledger') loadCoinLedger();
             if (safe === 'checkin') loadCoinSummary();
         }
 
         function shopTab(sub) {
-            const safe = SHOP_SUBS.includes(sub) ? sub : 'buy';
+            const safe = normalizeShopSub(sub);
             const url = shopUrl(safe);
             if (location.pathname !== url) history.pushState({ page: 'shop', sub: safe }, '', url);
             setShopView(safe, true);
@@ -131,9 +151,9 @@
             const fromPop = !!(opts && opts.fromPop);
             currentPage = page;
             let url = ROUTES[page] || '/dashboard';
-            if (page === 'shop') url = shopUrl(sub || 'buy');
+            if (page === 'shop') url = shopUrl(sub || 'quota');
             if (!fromPop && location.pathname !== url) {
-                history.pushState({ page, sub: page === 'shop' ? (sub || 'buy') : null }, '', url);
+                history.pushState({ page, sub: page === 'shop' ? normalizeShopSub(sub) : null }, '', url);
             }
 
             document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -152,7 +172,7 @@
             if (page === 'deploy') { updateEditorVisibility(); loadDeployCoinOptions(); loadDeployQuotaForSlug(document.getElementById('deploy-slug').value.trim()); }
 
             // 内层 SPA：先让 page-shop 显示出来，量测才有尺寸
-            if (page === 'shop') setShopView(sub || 'buy');
+            if (page === 'shop') setShopView(sub || 'quota');
 
             const tabKey = updateTabbar(page);
             animatePageIn(target, tabKey);
@@ -178,6 +198,11 @@
                 history.replaceState({ page: 'shop', sub: 'ledger' }, '', '/dashboard/settings/shop/ledger');
                 return navigateTo('shop', 'ledger', { fromPop: true });
             }
+            // 旧版「选购」地址一跳规范化到站点扩容，书签不外溢历史记录
+            if (raw === '/dashboard/settings/shop/buy') {
+                history.replaceState({ page: 'shop', sub: 'quota' }, '', '/dashboard/settings/shop/quota');
+                return navigateTo('shop', 'quota', { fromPop: true });
+            }
             const m = raw.match(/^\/dashboard\/(settings\/me|settings\/safe|settings\/apikeys|settings\/shop|settings\/coins|deploy|mysite|settings|account|preferences|overview|copilot|playground|me)(?:\/(.+))?$/);
             if (m) {
                 const seg = m[1];
@@ -187,7 +212,7 @@
                     return;
                 }
                 const map = { 'settings/me': 'settingsMe', 'settings/safe': 'settingsSafe', 'settings/apikeys': 'settingsKeys', 'settings/shop': 'shop', 'settings/coins': 'coins', deploy: 'deploy', mysite: 'sites', settings: 'me', preferences: 'me', account: 'me', overview: 'overview', copilot: 'copilot', playground: 'playground', me: 'me' };
-                const sub = seg === 'settings/shop' && SHOP_SUBS.includes(slug) ? slug : null;
+                const sub = seg === 'settings/shop' ? normalizeShopSub(slug) : null;
                 return navigateTo(map[seg], sub, { fromPop: true });
             }
             return navigateTo('overview', null, { fromPop: true });
@@ -849,13 +874,15 @@
             const coins = Number(document.getElementById('shopAddMb').value) || 0;
             const p = shopPreview(q.quota, q.pricing, coins);
             const cur = q.quota;
+            // 后端把 site_quota 下架时，预览重算不能把「暂未上架」按钮又放开
+            const shelfOff = btn && btn.dataset.shelfOff === '1';
             box.innerHTML = `
                 <div class="gh-shop-line"><span>每 1 鹅币</span><b>+${p.kbPerCoin} KB</b></div>
                 <div class="gh-shop-line"><span>本次生效</span><b>${p.eff} 鹅币 · +${p.gainKb} KB</b></div>
                 <div class="gh-shop-line"><span>花费</span><b>${p.price} 鹅币</b></div>
                 <div class="gh-shop-line"><span>站点总额度</span><b>${fmtKb(cur.totalKb)} → ${fmtKb(p.totalKb)}</b></div>
                 <div class="gh-shop-line"><span>额度上限</span><b>${fmtKb(cur.capKb)}</b></div>`;
-            if (btn) btn.disabled = p.eff < 1;
+            if (btn) btn.disabled = !!shelfOff || p.eff < 1;
         }
 
         async function onShopSiteChange() {
@@ -906,43 +933,33 @@
         }
 
         function openSkuPanel() {
-            const panel = document.getElementById('skuBuyPanel');
-            if (panel) panel.style.display = 'block';
             onShopSiteChange();
         }
 
+        // 分类已经由 tab 表达，不再渲染商品网格；仍读后端 SKU 表保留上下架开关。
         async function loadShop() {
-            const grid = document.getElementById('skuGrid');
-            if (!grid) return;
             const r = await coinApi('/api/coins/skus');
-            if (!r.ok) {
-                grid.innerHTML = '<div class="gh-shop-muted">商品载入失败</div>';
-                return;
+            const skus = r.ok && Array.isArray(r.data && r.data.skus) ? r.data.skus : [];
+            const quotaSku = skus.find(k => k.code === 'site_quota');
+            const off = !!(quotaSku && quotaSku.enabled === false);
+            const btn = document.getElementById('shopBuyBtn');
+            if (btn) {
+                btn.dataset.shelfOff = off ? '1' : '';
+                btn.disabled = off;
+                btn.textContent = off ? '暂未上架' : '确认购买';
             }
-            grid.innerHTML = r.data.skus.map(k => `
-                <button type="button" class="gh-sku-card${k.enabled ? '' : ' gh-sku-off'}" data-code="${escapeHtml(k.code)}" ${k.enabled ? '' : 'disabled'}>
-                    <i class="${escapeHtml(k.icon)}" aria-hidden="true"></i>
-                    <div class="gh-sku-title">${escapeHtml(k.title)}</div>
-                    <div class="gh-sku-sub">${escapeHtml(k.subtitle)}</div>
-                    <span class="gh-sku-tag">${k.enabled ? '点击选购' : '即将上线'}</span>
-                </button>`).join('');
-            grid.querySelectorAll('.gh-sku-card:not(.gh-sku-off)').forEach(el => {
-                el.addEventListener('click', openSkuPanel);
-            });
             await loadShopSites();
             if (window.__shopPreSite) {
                 const sel = document.getElementById('shopSite');
                 if (sel) sel.value = window.__shopPreSite;
                 window.__shopPreSite = null;
-                openSkuPanel();
-            } else {
-                onShopSiteChange();
             }
+            onShopSiteChange();
         }
 
         function goShopForSite(slug) {
             window.__shopPreSite = slug;
-            navigateTo('shop', 'buy');
+            navigateTo('shop', 'quota');
         }
 
         async function doPurchase() {
@@ -965,8 +982,7 @@
                 showToast(`购买成功，花费 ${r.data.spent} 鹅币`);
             }
             await loadCoinSummary();
-            await onShopSiteChange();
-            if (btn) btn.disabled = false;
+            await onShopSiteChange();   // 内部按上架状态与预览重算按钮可用性
         }
 
         async function loadCoinLedger() {
