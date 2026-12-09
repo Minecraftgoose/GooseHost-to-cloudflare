@@ -35,9 +35,20 @@
             settingsSafe: '/dashboard/settings/safe',
             settingsKeys: '/dashboard/settings/apikeys',
             shop: '/dashboard/settings/shop',
-            coins: '/dashboard/settings/coins'
+            // 旧地址仍可访问，运行时统一规范化到商店的「明细」子路由
+            coins: '/dashboard/settings/shop/ledger'
         };
         let currentPage = 'overview';
+
+        /* 商店内层 SPA：外层 page-shop 不动，二级视图各自有 URL 与历史记录。 */
+        const SHOP_SUBS = ['buy', 'ledger', 'checkin'];
+        let currentShopSub = 'buy';
+
+        function shopUrl(sub) {
+            return sub && sub !== 'buy' && SHOP_SUBS.includes(sub)
+                ? '/dashboard/settings/shop/' + sub
+                : '/dashboard/settings/shop';
+        }
 
         /**
          * 进入部署页时，按当前选中的网站类型同步显示对应的输入区。
@@ -70,10 +81,60 @@
             positionTypePill(false);
         }
 
-        function navigateTo(page) {
+        /* ===== 商店内层 SPA：二级 tab、滑块、历史栈 ===== */
+        function positionShopPill(animate) {
+            const bar = document.getElementById('shopTabbar');
+            const pill = document.getElementById('shopTabPill');
+            const sel = bar && bar.querySelector('.shop-tab.active');
+            if (!bar || !pill || !sel) return;
+            const b = bar.getBoundingClientRect();
+            const t = sel.getBoundingClientRect();
+            if (!t.width || !t.height) return;
+            const border = parseFloat(getComputedStyle(bar).borderLeftWidth) || 0;
+            if (!animate) pill.style.transition = 'none';
+            pill.style.width = t.width + 'px';
+            pill.style.height = t.height + 'px';
+            pill.style.transform = 'translate(' + (t.left - b.left - border) + 'px, '
+                + (t.top - b.top - border) + 'px)';
+            bar.classList.add('pill-ready');
+            if (!animate) { void pill.offsetWidth; pill.style.transition = ''; }
+        }
+
+        function setShopView(sub, animate) {
+            const safe = SHOP_SUBS.includes(sub) ? sub : 'buy';
+            currentShopSub = safe;
+            document.querySelectorAll('.shop-tab').forEach(t => {
+                const on = t.getAttribute('data-shop-sub') === safe;
+                t.classList.toggle('active', on);
+                t.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            document.querySelectorAll('.shop-view').forEach(v => {
+                v.classList.toggle('active', v.getAttribute('data-shop-view') === safe);
+            });
+            // 点击切 tab 时滑块滑过去；首次进入 / resize 时直接就位，不做无谓位移
+            requestAnimationFrame(() => positionShopPill(!!animate));
+            if (safe === 'buy') loadShop();
+            if (safe === 'ledger') loadCoinLedger();
+            if (safe === 'checkin') loadCoinSummary();
+        }
+
+        function shopTab(sub) {
+            const safe = SHOP_SUBS.includes(sub) ? sub : 'buy';
+            const url = shopUrl(safe);
+            if (location.pathname !== url) history.pushState({ page: 'shop', sub: safe }, '', url);
+            setShopView(safe, true);
+        }
+
+        function navigateTo(page, sub, opts) {
+            // 旧入口兼容：navigateTo('coins') 与 /dashboard/settings/coins
+            if (page === 'coins') { page = 'shop'; sub = sub || 'ledger'; }
+            const fromPop = !!(opts && opts.fromPop);
             currentPage = page;
-            const url = ROUTES[page] || '/dashboard';
-            if (location.pathname !== url) history.pushState({ page }, '', url);
+            let url = ROUTES[page] || '/dashboard';
+            if (page === 'shop') url = shopUrl(sub || 'buy');
+            if (!fromPop && location.pathname !== url) {
+                history.pushState({ page, sub: page === 'shop' ? (sub || 'buy') : null }, '', url);
+            }
 
             document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
             const target = document.getElementById(`page-${page}`) || document.getElementById('page-overview');
@@ -87,10 +148,11 @@
             if (page === 'sites') loadSites();
             if (page === 'me' || page === 'settingsMe') loadMeProfile();
             if (page === 'settingsKeys') loadTokens();
-            if (page === 'me' || page === 'shop' || page === 'coins') loadCoinSummary();
-            if (page === 'shop') loadShop();
-            if (page === 'coins') loadCoinLedger();
+            if (page === 'me' || page === 'shop') loadCoinSummary();
             if (page === 'deploy') { updateEditorVisibility(); loadDeployCoinOptions(); loadDeployQuotaForSlug(document.getElementById('deploy-slug').value.trim()); }
+
+            // 内层 SPA：先让 page-shop 显示出来，量测才有尺寸
+            if (page === 'shop') setShopView(sub || 'buy');
 
             const tabKey = updateTabbar(page);
             animatePageIn(target, tabKey);
@@ -107,7 +169,15 @@
 
         function parseRoute() {
             const raw = location.pathname.replace(/\/+$/, '');
-            if (raw === '/dashboard' || raw.endsWith('/dashboard.html')) return navigateTo('overview');
+            if (raw === '/dashboard' || raw.endsWith('/dashboard.html')) {
+                return navigateTo('overview', null, { fromPop: true });
+            }
+            // 旧地址 /dashboard/settings/coins 一跳规范化到商店「明细」子路由，
+            // 书签 / 外链不会 404，也不会在历史栈里多塞一条。
+            if (raw === '/dashboard/settings/coins') {
+                history.replaceState({ page: 'shop', sub: 'ledger' }, '', '/dashboard/settings/shop/ledger');
+                return navigateTo('shop', 'ledger', { fromPop: true });
+            }
             const m = raw.match(/^\/dashboard\/(settings\/me|settings\/safe|settings\/apikeys|settings\/shop|settings\/coins|deploy|mysite|settings|account|preferences|overview|copilot|playground|me)(?:\/(.+))?$/);
             if (m) {
                 const seg = m[1];
@@ -117,9 +187,10 @@
                     return;
                 }
                 const map = { 'settings/me': 'settingsMe', 'settings/safe': 'settingsSafe', 'settings/apikeys': 'settingsKeys', 'settings/shop': 'shop', 'settings/coins': 'coins', deploy: 'deploy', mysite: 'sites', settings: 'me', preferences: 'me', account: 'me', overview: 'overview', copilot: 'copilot', playground: 'playground', me: 'me' };
-                return navigateTo(map[seg]);
+                const sub = seg === 'settings/shop' && SHOP_SUBS.includes(slug) ? slug : null;
+                return navigateTo(map[seg], sub, { fromPop: true });
             }
-            return navigateTo('overview');
+            return navigateTo('overview', null, { fromPop: true });
         }
 
         window.addEventListener('popstate', parseRoute);
@@ -146,6 +217,21 @@
                 }).catch(() => {});
             } catch (e) {}
         })();
+        (function bindShopTabs() {
+            document.querySelectorAll('.shop-tab').forEach(t => {
+                t.addEventListener('click', () => shopTab(t.getAttribute('data-shop-sub')));
+            });
+            window.addEventListener('resize', () => positionShopPill(false));
+            // page-shop 在 .active 切换时尺寸从 0 变可见，只有 RO 能可靠捕获
+            const bar = document.getElementById('shopTabbar');
+            if (bar && typeof ResizeObserver === 'function') {
+                new ResizeObserver(() => positionShopPill(false)).observe(bar);
+            }
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => positionShopPill(false)).catch(() => {});
+            }
+        })();
+
         // 等整段脚本执行完再初始化路由：避免脚本已交互态时同步调用 parseRoute，
         // 撞到下方 const/let 尚未初始化，导致整页 JS 中断、类型胶囊不初始化。
         (function initRouteWhenReady() {
@@ -633,28 +719,25 @@
             set('shopBalance', coinNum(d.balance));
             set('deployCoinBalance', coinNum(d.balance));
             if (window.__deployCoinOptions) window.__deployCoinOptions.balance = coinNum(d.balance);
-            const btn = document.getElementById('meCheckinBtn');
-            if (btn) {
+            document.querySelectorAll('[data-checkin-btn]').forEach(btn => {
                 btn.disabled = !!d.checkedInToday;
                 btn.textContent = d.checkedInToday ? '今日已签' : '签到';
-            }
-            const sum = document.getElementById('coinSummary');
-            if (sum) {
-                sum.innerHTML = `<div class="gh-coin-stat"><b>${coinNum(d.balance)}</b><span>鹅币余额</span></div>`
-                    + `<div class="gh-coin-stat"><b>${coinNum(d.streak)}</b><span>连续签到（天）</span></div>`
-                    + `<div class="gh-coin-stat"><b>${d.checkedInToday ? '已签' : '未签'}</b><span>今日签到</span></div>`;
-            }
+            });
+            // 商店「明细」与「签到」两个子视图共用同一份统计
+            const statHtml = `<div class="gh-coin-stat"><b>${coinNum(d.balance)}</b><span>鹅币余额</span></div>`
+                + `<div class="gh-coin-stat"><b>${coinNum(d.streak)}</b><span>连续签到（天）</span></div>`
+                + `<div class="gh-coin-stat"><b>${d.checkedInToday ? '已签' : '未签'}</b><span>今日签到</span></div>`;
+            document.querySelectorAll('.gh-coin-summary-shared').forEach(el => { el.innerHTML = statHtml; });
         }
 
         async function doCheckin() {
-            const btn = document.getElementById('meCheckinBtn');
-            if (btn) btn.disabled = true;
+            document.querySelectorAll('[data-checkin-btn]').forEach(b => { b.disabled = true; });
             const r = await coinApi('/api/coins/checkin', { method: 'POST' });
             if (!r.ok) showToast(r.data.error || '签到失败', 'error');
             else if (r.data.already) showToast('今日已签到');
             else showToast(`签到成功，获得 ${r.data.awarded} 鹅币`);
             await loadCoinSummary();
-            if (currentPage === 'coins') loadCoinLedger();
+            if (currentPage === 'shop' && currentShopSub === 'ledger') loadCoinLedger();
         }
 
         function shopPreview(quota, pricing, coins) {
@@ -859,7 +942,7 @@
 
         function goShopForSite(slug) {
             window.__shopPreSite = slug;
-            navigateTo('shop');
+            navigateTo('shop', 'buy');
         }
 
         async function doPurchase() {

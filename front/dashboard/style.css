@@ -2384,3 +2384,60 @@
         @media (prefers-reduced-motion: reduce) {
             .gh-sku-card { transition: none; }
         }
+
+        /* ===== 鹅币商店内层 SPA =====
+           二级 tabbar 与底部 tab 同款滑块动画；子视图切换不触发外层页面导航。 */
+        .shop-tabbar {
+            position: relative;
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 0; padding: 4px; margin-bottom: 1.1rem;
+            border-radius: 999px;
+            border: 1px solid var(--border, rgba(2,255,142,0.2));
+            background: rgba(2,255,142,0.045);
+        }
+        .shop-tab-pill {
+            position: absolute; left: 0; top: 0; width: 0; height: 0;
+            border-radius: 999px;
+            background: var(--accent, #02ff8e);
+            box-shadow: 0 2px 14px rgba(2,255,142,0.22);
+            opacity: 0; pointer-events: none;
+            transition: transform 0.34s var(--ease-out), width 0.34s var(--ease-out),
+                        height 0.34s var(--ease-out), opacity 0.2s ease;
+        }
+        .shop-tabbar.pill-ready .shop-tab-pill { opacity: 1; }
+        .shop-tab {
+            position: relative; z-index: 1;
+            display: flex; align-items: center; justify-content: center; gap: 0.45rem;
+            padding: 0.62rem 0.3rem; border: 0; border-radius: 999px;
+            background: transparent; color: var(--gh-fg-3, rgba(255,255,255,0.6));
+            font-family: inherit; font-size: 0.86rem; font-weight: 600;
+            cursor: pointer; white-space: nowrap;
+            transition: color 0.2s ease;
+        }
+        .shop-tab > i { font-size: 0.9rem; }
+        .shop-tab:hover { color: var(--gh-fg, #eafff5); }
+        .shop-tab.active { color: #04150c; }
+        .shop-tab:focus-visible { outline: 2px solid var(--border-focus, rgba(2,255,142,0.55)); outline-offset: -2px; }
+        html[data-theme="light"] .shop-tab.active { color: #fff; }
+        html[data-theme="light"] .shop-tabbar { background: rgba(0,122,66,0.06); }
+
+        .shop-view { display: none; }
+        .shop-view.active { display: block; animation: shopViewIn 0.28s var(--ease-out) both; }
+        @keyframes shopViewIn {
+            from { opacity: 0; transform: translateY(7px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .gh-shop-note { border-top: 1px solid var(--border, rgba(2,255,142,0.12)); margin-top: 0.5rem; padding-top: 0.9rem; }
+        .gh-shop-help { margin-top: 1rem; }
+        .gh-checkin-row { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
+        .gh-checkin-row .btn { flex: 0 0 auto; }
+        .gh-shop-muted { font-size: 0.8rem; color: var(--gh-fg-3, rgba(255,255,255,0.45)); }
+
+        @media (max-width: 640px) {
+            .shop-tab { flex-direction: column; gap: 0.2rem; padding: 0.55rem 0.2rem; font-size: 0.78rem; }
+            .shop-tab > i { font-size: 1rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .shop-tab-pill { transition: opacity 0.2s ease; }
+            .shop-view.active { animation: none; }
+        }

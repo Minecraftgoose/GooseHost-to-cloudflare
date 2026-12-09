@@ -4,6 +4,9 @@ import { checkRateLimit } from '../utils/rate-limit.js';
 import { fetchEmailMap, saveEmailMap } from '../utils/email-map.js';
 import { jsonResp } from '../utils/response.js';
 import { assertEmailAllowed } from './email-guard.js';
+import {
+  duplicateEmailMessage, hasDuplicateEmailError, isObfuscatedSignup,
+} from '../utils/signup-guard.js';
 
 export async function handleRegister(request, env, corsHeaders) {
   // Check per-IP registration limit (5 per hour)
@@ -70,10 +73,27 @@ export async function handleRegister(request, env, corsHeaders) {
   });
   const authData = await authRes.json();
 
+  // Confirm email 关闭时，重复邮箱直接是 422 user_already_exists。
+  // 统一成同一句可行动的中文，别把 "User already registered" 或笼统的
+  // 「注册失败」丢给前端。
   if (!authRes.ok) {
-    return jsonResp({ error: authData.msg || authData.error || '注册失败' }, authRes.status, corsHeaders);
+    if (hasDuplicateEmailError(authData)) {
+      return jsonResp({ error: duplicateEmailMessage(), code: 'EMAIL_ALREADY_REGISTERED' }, 409, corsHeaders);
+    }
+    return jsonResp({
+      error: authData.msg || authData.message || authData.error || '注册失败'
+    }, authRes.status, corsHeaders);
   }
 
+  // Confirm email 开启时，已确认邮箱重复注册是「假成功」：HTTP 200、
+  // identities 空数组、不发确认邮件、id 是随机 UUID。
+  // 必须在这里拦掉，否则前端会显示「请查收验证邮件」而用户永远收不到，
+  // 那个假 id 还会被写进 email-map.json。
+  if (isObfuscatedSignup(authData)) {
+    return jsonResp({ error: duplicateEmailMessage(), code: 'EMAIL_ALREADY_REGISTERED' }, 409, corsHeaders);
+  }
+
+  // 走到这里才是真用户：新注册，或「未确认邮箱」重发验证邮件（identities 非空）。
   if (authData.id) {
     const map = await fetchEmailMap(env);
     map[authData.id] = email;

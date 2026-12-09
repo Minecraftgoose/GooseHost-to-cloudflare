@@ -61,6 +61,12 @@ html[data-theme="dark"] .gh-theme-toggle {
 }
 html[data-theme="dark"] .gh-theme-toggle:hover { background: rgba(255, 255, 255, 0.2); }
 
+/* 广场页右下角三个悬浮圆共用一列：手机端 .pg-fabs 是 right:14px，
+   桌面两者都是 18px。这里对齐手机端，避免主题按钮比发布球缩进 4px。 */
+@media (max-width: 720px) {
+    html[data-page="playground"]:not([data-embed="1"]) .gh-theme-toggle { right: 14px; }
+}
+
 /* =========================================================
  *  深色为基准的页面 → 浅色覆盖
  * ========================================================= */

@@ -242,25 +242,29 @@ body {
 .pg-btn.sm { padding: 6px 14px; font-size: 13px; }
 .pg-btn.following { background: rgba(255, 255, 255, 0.08); color: var(--text-2); border-color: rgba(255, 255, 255, 0.12); }
 
-/* ===== 右下角发布悬浮球 ===== */
+/* ===== 右下角发布悬浮球 =====
+   三个圆（发布站点 / 发个帖子 / 主题切换）共用右下角一列：
+   统一 38px、统一 12px 间距。主题按钮 bottom:18px + 高 38px = 顶距底 56px，
+   加 12px → 本容器 bottom:68px，于是从上到下正好 火箭 → 发帖子 → 主题，
+   两两间距都是 12px。 */
 .pg-fabs {
     position: fixed;
     right: 18px;
-    bottom: 72px;
+    bottom: 68px;
     z-index: 90;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 10px;
+    gap: 12px;
 }
 .pg-btn.pg-fab {
-    width: 48px;
-    height: 48px;
+    width: 38px;
+    height: 38px;
     padding: 0;
-    font-size: 18px;
+    font-size: 16px;
     line-height: 1;
     border-radius: 999px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     position: relative;
@@ -291,7 +295,10 @@ body {
     transform: translateY(-50%) translateX(0);
 }
 @media (max-width: 720px) {
+    /* 嵌入 dashboard 时底部有外层 tabbar，抬高避开；此时主题按钮本就隐藏 */
     .pg-fabs { right: 14px; bottom: 100px; }
+    /* 独立访问广场没有 tabbar，回到与桌面一致的匀称三球间距 */
+    html[data-page="playground"]:not([data-embed="1"]) .pg-fabs { bottom: 68px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .pg-btn.pg-fab, .pg-btn.pg-fab::after { transition: none; }
