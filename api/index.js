@@ -81,6 +81,10 @@ import {
   handleCoinQuota, handleCoinPurchase,
   handleAdminCoins, handleAdminCoinAdjust, handleAdminCoinConfig
 } from './coins.js';
+import {
+  handleFramesPublic, handleFramesMine, handleFramePurchase, handleFrameEquip,
+  handleAdminFrames, handleAdminFrameSave, handleAdminFrameDelete
+} from './frames.js';
 
 function makeHandler(inner) {
   return async (request, env, ctx) => {
@@ -218,6 +222,20 @@ export default {
     // POST /api/coins/purchase - 购买扩容
     if (url.pathname === '/api/coins/purchase' && method === 'POST') {
       return await handleCoinPurchase(request, env, corsHeaders);
+    }
+
+    // === 头像框（款式公开，购买/佩戴需登录会话） ===
+    if (url.pathname === '/api/frames' && method === 'GET') {
+      return await handleFramesPublic(request, env, corsHeaders);
+    }
+    if (url.pathname === '/api/frames/mine' && method === 'GET') {
+      return await handleFramesMine(request, env, corsHeaders);
+    }
+    if (url.pathname === '/api/frames/purchase' && method === 'POST') {
+      return await handleFramePurchase(request, env, corsHeaders);
+    }
+    if (url.pathname === '/api/frames/equip' && method === 'POST') {
+      return await handleFrameEquip(request, env, corsHeaders);
     }
 
     // === API Key 管理（需登录会话，不接受用 Key 自我增殖） ===
@@ -371,6 +389,17 @@ export default {
     // POST /api/admin/coins/config - 调整每币额度
     if (url.pathname === '/api/admin/coins/config' && method === 'POST') {
       return await handleAdminCoinConfig(request, env, corsHeaders);
+    }
+
+    // 头像框款式管理：改价 / 上下架 / 增删都在这里，不用再跑 SQL
+    if (url.pathname === '/api/admin/frames' && method === 'GET') {
+      return await handleAdminFrames(request, env, corsHeaders);
+    }
+    if (url.pathname === '/api/admin/frames' && method === 'POST') {
+      return await handleAdminFrameSave(request, env, corsHeaders);
+    }
+    if (url.pathname === '/api/admin/frames/delete' && method === 'POST') {
+      return await handleAdminFrameDelete(request, env, corsHeaders);
     }
     // 只读管理员的统一闸门已在上方「需要认证的路由」之前执行，此处无需重复判断。
 

@@ -22,6 +22,15 @@
             (user?.raw_user_meta_data && user.raw_user_meta_data.nickname) || '未设置';
         refreshProfile();
 
+        /* 头像框款式与价格全部来自 gh_avatar_frame 表，后台改价、加款即时生效。 */
+        const FRAME_PREVIEW_KEY = 'gh_frame_preview';
+        let frameCatalog = [];      // 款式（商店含已购的下架款）
+        let frameOwned = [];        // 已拥有 id
+        let frameEquipped = null;   // 佩戴中 id
+        let frameBalance = 0;       // 鹅币余额
+        let lastFrameId = '';       // 商店里当前选中的款
+        let frameBusy = false;
+
         const ROUTES = {
             overview: '/dashboard',
             deploy: '/dashboard/deploy',
@@ -134,6 +143,7 @@
             // 点击切分类时滑块滑过去；首次进入 / resize 时直接就位
             if (!isTool) requestAnimationFrame(() => positionShopPill(!!animate));
             if (safe === 'quota') loadShop();
+            if (safe === 'avatar') loadFrameMine();
             if (safe === 'ledger') loadCoinLedger();
             if (safe === 'checkin') loadCoinSummary();
         }
@@ -143,6 +153,271 @@
             const url = shopUrl(safe);
             if (location.pathname !== url) history.pushState({ page: 'shop', sub: safe }, '', url);
             setShopView(safe, true);
+        }
+
+        /* ===== 头像框：商店用鹅币购买，个人资料设置里佩戴 =====
+           款式表在 gh_avatar_frame，后台改价 / 上下架 / 加款即时生效。 */
+        function frameUrl(v) {
+            const s = String(v || '').trim();
+            return (s.startsWith('/') && !s.startsWith('//')) ||
+                /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+        }
+        function frameById(id) { return frameCatalog.find(f => f.id === id) || null; }
+        function frameIsOwned(id) { return frameOwned.indexOf(id) >= 0; }
+
+        async function frameApi(path, opts) {
+            const o = opts || {};
+            const res = await apiFetch(API_URL + path, Object.assign({}, o, {
+                headers: Object.assign({}, o.headers || {}, { Authorization: `Bearer ${token}` }),
+            }));
+            return { ok: res.ok, data: await res.json().catch(() => ({})) };
+        }
+
+        /** 公开款式表：不进商店也能把「我的」页和广场里的框画出来 */
+        async function loadFrameCatalog() {
+            try {
+                const res = await fetch(API_URL + '/api/frames');
+                const d = await res.json().catch(() => ({}));
+                if (d && Array.isArray(d.frames)) {
+                    d.frames.forEach(f => { if (!frameById(f.id)) frameCatalog.push(f); });
+                }
+            } catch { }
+            renderEquippedFrame();
+        }
+
+        function frameAvatarInfo() {
+            const inp = document.getElementById('pfAvatar');
+            const nickEl = document.getElementById('meNickname');
+            return {
+                url: safeAvatarUrl(inp ? inp.value.trim() : ''),
+                nick: ((nickEl && nickEl.textContent) || '鹅').trim().charAt(0) || '鹅'
+            };
+        }
+
+        function fillFrameAvatar(el, info) {
+            if (!el) return;
+            el.replaceChildren();
+            if (info.url) {
+                const img = document.createElement('img');
+                img.src = info.url;
+                img.alt = '';
+                img.loading = 'lazy';
+                img.onerror = () => { el.textContent = info.nick; };
+                el.appendChild(img);
+            } else {
+                el.textContent = info.nick;
+            }
+        }
+
+        function updateFrameAvatar() {
+            const info = frameAvatarInfo();
+            fillFrameAvatar(document.getElementById('frameAvatar'), info);
+            document.querySelectorAll('.gh-frame-thumb-avatar').forEach(el => fillFrameAvatar(el, info));
+        }
+
+        function applyFrameOverlay(el, f, useThumb) {
+            if (!el) return;
+            const u = f && (useThumb
+                ? (frameUrl(f.thumb_url) || frameUrl(f.image_url))
+                : frameUrl(f.image_url));
+            if (u) { el.src = u; el.hidden = false; }
+            else { el.removeAttribute('src'); el.hidden = true; }
+        }
+
+        /** 把当前佩戴款套到「我的」头像、编辑资料预览与佩戴选择器上 */
+        function renderEquippedFrame() {
+            const f = frameById(frameEquipped);
+            const ratio = f ? f.inner_ratio : 0.88;
+            const me = document.getElementById('meAvatar');
+            if (me) me.style.setProperty('--frame-inner', ratio);
+            applyFrameOverlay(document.getElementById('meFrameOverlay'), f, true);
+            const stage = document.getElementById('pfAvatarStage');
+            if (stage) stage.style.setProperty('--frame-inner', ratio);
+            applyFrameOverlay(document.getElementById('pfFrameOverlay'), f, true);
+            renderProfileFrames();
+        }
+
+        /** 个人资料设置：只列已拥有的款，点一下就戴 / 卸 */
+        function renderProfileFrames() {
+            const box = document.getElementById('pfFrames');
+            if (!box) return;
+            const owned = frameCatalog.filter(f => frameIsOwned(f.id));
+            let html = `<button type="button" class="gh-pf-frame-item${frameEquipped ? '' : ' active'}" onclick="equipFrame('')">
+                    <span class="gh-frame-thumb"><span class="gh-frame-thumb-avatar"></span></span>
+                    <span>不戴框</span></button>`;
+            html += owned.map(f => `
+                <button type="button" class="gh-pf-frame-item${frameEquipped === f.id ? ' active' : ''}" onclick="equipFrame('${f.id}')">
+                    <span class="gh-frame-thumb" style="--frame-inner:${f.inner_ratio}">
+                        <span class="gh-frame-thumb-avatar"></span>
+                        <img src="${escapeHtml(frameUrl(f.thumb_url))}" alt="" loading="lazy" decoding="async">
+                    </span><span>${escapeHtml(f.name)}</span></button>`).join('');
+            if (!owned.length) html += '<div class="gh-shop-muted">还没有兑换过头像框，去商店挑一款吧。</div>';
+            box.innerHTML = html;
+            const info = frameAvatarInfo();
+            box.querySelectorAll('.gh-frame-thumb-avatar').forEach(el => fillFrameAvatar(el, info));
+        }
+
+        /** 商店：拉款式、已拥有、佩戴中与余额 */
+        async function loadFrameMine() {
+            const r = await frameApi('/api/frames/mine');
+            if (!r.ok) {
+                const grid = document.getElementById('frameGrid');
+                if (grid) grid.innerHTML = `<div class="gh-shop-muted">${escapeHtml(r.data.error || '头像框载入失败')}</div>`;
+                return;
+            }
+            frameCatalog = r.data.frames || [];
+            frameOwned = r.data.owned || [];
+            frameEquipped = r.data.equipped || null;
+            frameBalance = r.data.balance || 0;
+            renderFrameGrid();
+            renderEquippedFrame();
+            updateFrameAvatar();
+            let saved = '';
+            try { saved = localStorage.getItem(FRAME_PREVIEW_KEY) || ''; } catch { }
+            const visible = frameCatalog.filter(f => f.enabled !== false || frameIsOwned(f.id));
+            const pick = id => visible.find(f => f.id === id) || null;
+            const first = pick(saved) || pick(frameEquipped) || visible[0];
+            selectFrame(first ? first.id : '');
+        }
+
+        function renderFrameGrid() {
+            const grid = document.getElementById('frameGrid');
+            if (!grid) return;
+            // 公开款式表含已下架款（广场要给已购用户画框），商店里只放在售 + 自己买过的下架款
+            const list = frameCatalog.filter(f => f.enabled !== false || frameIsOwned(f.id));
+            const badge = document.getElementById('frameCountBadge');
+            if (badge) badge.textContent = `${list.length} 款 · 鹅币兑换`;
+            grid.innerHTML = list.map(f => {
+                const owned = frameIsOwned(f.id);
+                const equipped = frameEquipped === f.id;
+                const price = owned
+                    ? `<span class="gh-frame-owned">${equipped ? '佩戴中' : '已拥有'}</span>`
+                    : `<img src="/dashboard/coin.svg" class="gh-coin-ico" alt="" aria-hidden="true"> ${f.price}`;
+                return `
+                <button type="button" class="gh-frame-item" role="option" aria-selected="false"
+                        data-frame-id="${escapeHtml(f.id)}" onclick="selectFrame('${escapeHtml(f.id)}')">
+                    <span class="gh-frame-thumb" style="--frame-inner:${f.inner_ratio}">
+                        <span class="gh-frame-thumb-avatar"></span>
+                        <img src="${escapeHtml(frameUrl(f.thumb_url))}" alt="" loading="lazy" decoding="async">
+                    </span>
+                    <span class="gh-frame-item-name">${escapeHtml(f.name)}</span>
+                    <span class="gh-frame-item-price${owned ? ' gh-frame-item-price-owned' : ''}">${price}</span>
+                    ${owned ? '<span class="gh-frame-owned-dot" aria-hidden="true"></span>' : ''}
+                </button>`;
+            }).join('');
+            updateFrameAvatar();
+        }
+
+        function selectFrame(id) {
+            const f = frameById(id);
+            const preview = document.getElementById('framePreview');
+            const overlay = document.getElementById('frameOverlay');
+            const nameEl = document.getElementById('frameCurrentName');
+            const descEl = document.getElementById('frameCurrentDesc');
+            const tagEl = document.getElementById('frameCurrentTag');
+            const clearBtn = document.getElementById('frameClearBtn');
+            if (!preview || !overlay) return;
+
+            document.querySelectorAll('.gh-frame-item').forEach(b => {
+                const on = !!f && b.getAttribute('data-frame-id') === f.id;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+
+            if (f) {
+                preview.style.setProperty('--frame-inner', f.inner_ratio);
+                const u = frameUrl(f.image_url);
+                if (u) { overlay.src = u; overlay.hidden = false; }
+                else { overlay.removeAttribute('src'); overlay.hidden = true; }
+                nameEl.textContent = f.name;
+                descEl.textContent = f.description || '';
+                tagEl.textContent = f.tag || '常规';
+                tagEl.classList.toggle('gh-frame-tag-season', f.tag === '节日限定');
+                preview.classList.remove('no-frame');
+                lastFrameId = f.id;
+                clearBtn.textContent = '先不戴';
+                clearBtn.onclick = () => selectFrame('');
+            } else {
+                overlay.removeAttribute('src');
+                overlay.hidden = true;
+                nameEl.textContent = '不戴框';
+                descEl.textContent = '原样的头像，清清爽爽。';
+                tagEl.textContent = '原始';
+                tagEl.classList.remove('gh-frame-tag-season');
+                preview.classList.add('no-frame');
+                clearBtn.textContent = '戴回来';
+                clearBtn.onclick = () => selectFrame(lastFrameId);
+            }
+            try { localStorage.setItem(FRAME_PREVIEW_KEY, f ? f.id : ''); } catch { }
+            updateFrameAction(f);
+        }
+
+        function updateFrameAction(f) {
+            const btn = document.getElementById('frameActionBtn');
+            const bal = document.getElementById('frameBalanceLine');
+            if (bal) bal.textContent = `当前余额 ${frameBalance} 鹅币`;
+            if (!btn) return;
+            btn.disabled = frameBusy || !f;
+            if (!f) { btn.textContent = '选择一款头像框'; return; }
+            if (frameIsOwned(f.id)) {
+                btn.textContent = frameEquipped === f.id ? '卸下这款' : '佩戴这款';
+            } else if (!f.enabled) {
+                btn.textContent = '已下架，暂不可购买';
+                btn.disabled = true;
+            } else if (frameBalance < f.price) {
+                btn.textContent = `还差 ${f.price - frameBalance} 鹅币`;
+                btn.disabled = true;
+            } else {
+                btn.textContent = `花 ${f.price} 鹅币购买`;
+            }
+        }
+
+        /** 商店主按钮：未拥有就买，已拥有就戴 / 卸 */
+        function frameAction() {
+            const f = frameById(lastFrameId);
+            if (!f || frameBusy) return;
+            if (frameIsOwned(f.id)) equipFrame(frameEquipped === f.id ? '' : f.id);
+            else buyFrame(f.id);
+        }
+
+        async function buyFrame(id) {
+            if (frameBusy) return;
+            frameBusy = true;
+            updateFrameAction(frameById(id));
+            try {
+                const r = await frameApi('/api/frames/purchase', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ frame_id: id }),
+                });
+                if (!r.ok) {
+                    showToast(r.data.error || '购买失败', 'error');
+                    return;
+                }
+                showToast(`已兑换「${r.data.name}」，去个人资料设置里佩戴吧`);
+                await loadFrameMine();
+                loadCoinSummary();
+            } catch { showToast('网络错误，请稍后再试', 'error'); }
+            finally { frameBusy = false; updateFrameAction(frameById(lastFrameId)); }
+        }
+
+        async function equipFrame(id) {
+            if (frameBusy) return;
+            frameBusy = true;
+            updateFrameAction(frameById(lastFrameId));
+            try {
+                const r = await frameApi('/api/frames/equip', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ frame_id: id }),
+                });
+                if (!r.ok) { showToast(r.data.error || '佩戴失败', 'error'); return; }
+                frameEquipped = r.data.equipped || null;
+                showToast(frameEquipped ? '已佩戴' : '已卸下');
+                renderFrameGrid();
+                renderEquippedFrame();
+            } catch { showToast('网络错误，请稍后再试', 'error'); }
+            finally { frameBusy = false; updateFrameAction(frameById(lastFrameId)); }
         }
 
         function navigateTo(page, sub, opts) {
@@ -167,6 +442,7 @@
             if (page === 'playground') loadPlayFrame();
             if (page === 'sites') loadSites();
             if (page === 'me' || page === 'settingsMe') loadMeProfile();
+            if (page === 'settingsMe') loadFrameMine();
             if (page === 'settingsKeys') loadTokens();
             if (page === 'me' || page === 'shop') loadCoinSummary();
             if (page === 'deploy') { updateEditorVisibility(); loadDeployCoinOptions(); loadDeployQuotaForSlug(document.getElementById('deploy-slug').value.trim()); }
@@ -266,6 +542,9 @@
                 (window.queueMicrotask || function (fn) { Promise.resolve().then(fn); })(parseRoute);
             }
         })();
+
+        // 整段脚本执行完再拉款式表，避免撞到上方 let 的暂时性死区
+        loadFrameCatalog();
 
         /* 首页与部署共用一个 tab：概览时显示部署，其余页面显示首页 */
         const TAB_PAGES = { playground: 'playground', copilot: 'copilot', sites: 'sites', me: 'me' };
@@ -610,6 +889,19 @@
             } catch { return ''; }
         }
 
+        function appendMeFrameOverlay(box) {
+            const ov = document.createElement('img');
+            ov.className = 'gh-me-frame';
+            ov.id = 'meFrameOverlay';
+            ov.alt = '';
+            ov.setAttribute('aria-hidden', 'true');
+            ov.hidden = true;
+            box.appendChild(ov);
+            const f = frameById(frameEquipped);
+            box.style.setProperty('--frame-inner', f ? f.inner_ratio : 0.88);
+            applyFrameOverlay(ov, f, true);
+        }
+
         function renderMeAvatar(src, nick) {
             const box = document.getElementById('meAvatar');
             if (!box) return;
@@ -626,6 +918,7 @@
                     span.id = 'meAvatarFallback';
                     span.textContent = fallback;
                     box.replaceChildren(span);
+                    appendMeFrameOverlay(box);
                 };
                 box.appendChild(img);
             } else {
@@ -634,6 +927,7 @@
                 span.textContent = fallback;
                 box.appendChild(span);
             }
+            appendMeFrameOverlay(box);
         }
 
         function updateAvatarPreview() {
@@ -651,6 +945,8 @@
                 img.style.display = 'none';
                 fb.style.display = 'flex';
             }
+            if (currentShopSub === 'avatar') updateFrameAvatar();
+            renderProfileFrames();
         }
 
         function applyProfile(data) {
@@ -666,7 +962,9 @@
             val('pfAvatar', data.avatar_url || '');
             val('pfBio', data.bio || '');
             updateAvatarPreview();
+            frameEquipped = data.frame_id || null;
             renderMeAvatar(data.avatar_url, nick);
+            renderEquippedFrame();
         }
 
         async function refreshProfile() {

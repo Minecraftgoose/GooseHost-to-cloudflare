@@ -57,7 +57,7 @@ export async function readProfile(env, userId) {
   await ensureProfile(env, userId);
   const { data } = await supabase
     .from('gh_play_profile')
-    .select('id, nickname, avatar_url, bio, post_count, follower_count, following_count, created_at')
+    .select('id, nickname, avatar_url, bio, frame_id, post_count, follower_count, following_count, created_at')
     .eq('id', userId)
     .maybeSingle();
   return publicProfile(data) || { id: userId, nickname: '', avatar_url: '', bio: '' };
@@ -147,6 +147,7 @@ export async function handleGetMe(request, env, corsHeaders) {
       nickname: profile.nickname || base.nickname,
       avatar_url: profile.avatar_url || '',
       bio: profile.bio || '',
+      frame_id: profile.frame_id || null,
       profile
     }, 200, corsHeaders);
   } catch {
@@ -193,6 +194,7 @@ export async function handleUpdateMe(request, env, corsHeaders) {
       nickname: profile.nickname,
       avatar_url: profile.avatar_url || '',
       bio: profile.bio || '',
+      frame_id: profile.frame_id || null,
       profile
     }, 200, corsHeaders);
   } catch {
