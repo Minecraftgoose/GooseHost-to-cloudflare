@@ -387,9 +387,19 @@ body.gh-readonly [data-action="publish-announcement"],
 body.gh-readonly [data-action="clear-announcement"],
 body.gh-readonly [data-action="sync-emails"],
 body.gh-readonly [data-action="orphan-preview"],
-body.gh-readonly [data-action="orphan-run"] {
+body.gh-readonly [data-action="orphan-run"],
+body.gh-readonly [data-action="frame-add"],
+body.gh-readonly [data-action="frame-save"],
+body.gh-readonly [data-action="frame-price"],
+body.gh-readonly [data-action="frame-toggle"],
+body.gh-readonly [data-action="frame-delete"] {
     display: none !important;
 }
+
+/* ===== 头像框管理 ===== */
+.gh-frame-admin-thumb { width: 46px; height: 46px; object-fit: contain; display: block; }
+.gh-frame-price-cell { display: flex; align-items: center; gap: 6px; }
+.gh-frame-price-input { width: 88px; min-width: 72px; padding: 4px 8px; }
 
 @media (max-width: 620px) {
     .gh-role-badge { padding: 2px 6px; font-size: 11px; }

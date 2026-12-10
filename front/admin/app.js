@@ -270,6 +270,7 @@
         play: { tab: 'posts', page: 1, q: '' },
         tools: { ownerId: '', result: null },
         blocks: { page: 1, q: '', kind: '', hits: null },
+        frames: { items: [] },
         siteDetail: null,
         userDetail: null,
         selection: { users: new Set(), sites: new Set() },
@@ -345,6 +346,7 @@
                 case 'play': await renderPlay(token); break;
                 case 'announcement': await renderAnnouncement(token); break;
                 case 'coins': await renderCoinSettings(token); break;
+                case 'frames': await renderFrames(token); break;
                 case 'tools': await renderTools(token); break;
                 case 'blocks': await renderBlocks(token); break;
                 default: await renderOverview(token);
@@ -976,6 +978,110 @@
     }
 
     /* ------------------------------------------------------------------
+     * 头像框：款式、价格、上下架、排序都在这里维护，加新款不用跑 SQL
+     * ------------------------------------------------------------------ */
+
+    function frameFormValues() {
+        const v = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+        return {
+            id: v('frId'), name: v('frName'), description: v('frDesc'), tag: v('frTag'),
+            price: Number(v('frPrice')), inner_ratio: Number(v('frInner')),
+            image_url: v('frImage'), thumb_url: v('frThumb'),
+            enabled: v('frEnabled') === '1', sort: Number(v('frSort')),
+        };
+    }
+
+    /** 只提交表里真实存在的列，避免把 sold / created_at 一起 upsert 进去 */
+    function framePayload(f) {
+        return {
+            id: f.id, name: f.name, description: f.description || '', tag: f.tag || '常规',
+            price: f.price, image_url: f.image_url, thumb_url: f.thumb_url,
+            inner_ratio: f.inner_ratio, enabled: f.enabled, sort: f.sort,
+        };
+    }
+
+    function frameModal(f) {
+        const isEdit = !!f;
+        const r = f || {};
+        openModal(
+            `<div class="gh-modal-head"><span>${isEdit ? '编辑款式 ' + esc(r.id) : '新增头像框'}</span>` +
+            `<button class="gh-modal-close" data-action="modal-close"><i class="fas fa-xmark"></i></button></div>` +
+            `<div class="gh-modal-body">` +
+            `<div class="gh-field"><label class="gh-label">款式 ID（小写字母 / 数字 / - / _）</label>` +
+            `<input id="frId" class="gh-input" maxlength="32" placeholder="例如 10" value="${esc(r.id || '')}" ${isEdit ? 'readonly' : ''}></div>` +
+            `<div class="gh-field"><label class="gh-label">名称</label>` +
+            `<input id="frName" class="gh-input" maxlength="40" placeholder="例如 樱花飞舞" value="${esc(r.name || '')}"></div>` +
+            `<div class="gh-field"><label class="gh-label">描述</label>` +
+            `<input id="frDesc" class="gh-input" maxlength="200" value="${esc(r.description || '')}"></div>` +
+            `<div class="gh-field"><label class="gh-label">标签</label>` +
+            `<input id="frTag" class="gh-input" maxlength="20" placeholder="常规 / 节日限定" value="${esc(r.tag || '常规')}"></div>` +
+            `<div class="gh-field"><label class="gh-label">价格（鹅币，0 = 免费）</label>` +
+            `<input id="frPrice" class="gh-input" type="number" min="0" step="1" value="${Number(r.price ?? 5)}"></div>` +
+            `<div class="gh-field"><label class="gh-label">内圈比例（0.30 - 0.95）</label>` +
+            `<input id="frInner" class="gh-input" type="number" min="0.3" max="0.95" step="0.01" value="${Number(r.inner_ratio ?? 0.75)}"></div>` +
+            `<div class="gh-field"><label class="gh-label">原图地址</label>` +
+            `<input id="frImage" class="gh-input" placeholder="/dashboard/frames/10.webp 或 https://…" value="${esc(r.image_url || '')}"></div>` +
+            `<div class="gh-field"><label class="gh-label">缩略图地址</label>` +
+            `<input id="frThumb" class="gh-input" placeholder="/dashboard/frames/thumbs/10.webp" value="${esc(r.thumb_url || '')}"></div>` +
+            `<div class="gh-field"><label class="gh-label">排序（小的在前）</label>` +
+            `<input id="frSort" class="gh-input" type="number" step="1" value="${Number(r.sort ?? 0)}"></div>` +
+            `<div class="gh-field"><label class="gh-label">状态</label>` +
+            `<select id="frEnabled" class="gh-select" style="width:100%">` +
+            `<option value="1" ${r.enabled !== false ? 'selected' : ''}>上架（可购买）</option>` +
+            `<option value="0" ${r.enabled === false ? 'selected' : ''}>下架（仅已拥有者可佩戴）</option>` +
+            `</select></div>` +
+            `<p class="gh-note" style="margin-top:10px">图片可填站内绝对路径或 https 外链。已有人购买的款式不能删除，只能下架；下架不影响已购买者佩戴。</p>` +
+            `</div>` +
+            `<div class="gh-modal-foot"><button class="gh-btn" data-action="modal-close">取消</button>` +
+            `<button class="gh-btn gh-btn-primary" data-action="frame-save"><i class="fas fa-floppy-disk"></i> 保存</button></div>`,
+            true
+        );
+    }
+
+    async function renderFrames(token) {
+        setCrumb([{ text: '头像框' }]);
+        const write = adminRole !== 'readonly';
+        const head = pageHead('fa-id-badge', '头像框',
+            '价格、上下架、排序与款式都在这里维护；加新款不必跑 SQL',
+            (write ? `<button class="gh-btn gh-btn-primary" data-action="frame-add"><i class="fas fa-plus"></i> 新增款式</button>` : '') + refreshBtn());
+        view.innerHTML = head + loading();
+        const d = await api('/api/admin/frames');
+        if (!guard(token)) return;
+        state.frames.items = d.frames || [];
+        const rows = state.frames.items.map(f => {
+            const status = f.enabled ? badge('上架中', 'ok') : badge('已下架', 'muted');
+            const priceCell = write
+                ? `<div class="gh-frame-price-cell"><input class="gh-input gh-frame-price-input" data-frame-price="${esc(f.id)}" type="number" min="0" step="1" value="${Number(f.price)}">` +
+                  `<button class="gh-btn gh-btn-sm gh-btn-link" data-action="frame-price" data-id="${esc(f.id)}">保存</button></div>`
+                : `<strong>${fmtNum(f.price)}</strong>`;
+            const ops = write
+                ? `<button class="gh-btn gh-btn-sm gh-btn-link" data-action="frame-edit" data-id="${esc(f.id)}">编辑</button>` +
+                  `<button class="gh-btn gh-btn-sm gh-btn-link" data-action="frame-toggle" data-id="${esc(f.id)}">${f.enabled ? '下架' : '上架'}</button>` +
+                  `<button class="gh-btn gh-btn-sm gh-btn-link gh-btn-danger" data-action="frame-delete" data-id="${esc(f.id)}">删除</button>`
+                : '';
+            return `<tr>` +
+                `<td><img class="gh-frame-admin-thumb" src="${esc(f.thumb_url)}" alt="" loading="lazy"></td>` +
+                `<td class="gh-mono">${esc(f.id)}</td>` +
+                `<td class="gh-cell-strong">${esc(f.name)}</td>` +
+                `<td>${esc(f.tag || '常规')}</td>` +
+                `<td>${priceCell}</td>` +
+                `<td>${status}</td>` +
+                `<td class="gh-cell-muted">${Number(f.inner_ratio)}</td>` +
+                `<td class="gh-cell-muted">${fmtNum(f.sort)}</td>` +
+                `<td class="gh-cell-muted">${fmtNum(f.sold)}</td>` +
+                `<td class="gh-cell-actions">${ops}</td></tr>`;
+        });
+        let html = head;
+        html += card('fa-id-badge', `款式目录（${state.frames.items.length}）`, tableHtml(
+            ['预览', 'ID', '名称', '标签', '价格', '状态', '内圈', '排序', '已售', '操作'],
+            rows, empty('fa-id-badge', '还没有头像框，点「新增款式」加第一款')));
+        html += cardPadded('fa-circle-info', '运营说明',
+            `<p class="gh-note">改价只影响之后的购买，已买过的不补差价也不退币；销售额按「拥有人数」统计。` +
+            `下架后商店里不再出现，但已经买过的人仍可在个人资料设置里佩戴。删除仅允许用于无人拥有的款式。</p>`);
+        view.innerHTML = html;
+    }
+
+    /* ------------------------------------------------------------------
      * 公告
      * ------------------------------------------------------------------ */
 
@@ -1471,6 +1577,69 @@
                         forceRefresh = true;
                         toast('鹅币已调整', 'success');
                         await renderRoute();
+                    }
+                });
+                break;
+            }
+            case 'frame-add': frameModal(null); break;
+            case 'frame-edit': {
+                const f = state.frames.items.find(x => x.id === ds.id);
+                if (f) frameModal(f);
+                break;
+            }
+            case 'frame-save': {
+                const row = frameFormValues();
+                if (!row.id || !row.name) { toast('ID 与名称不能为空', 'error'); break; }
+                if (!Number.isInteger(row.price) || row.price < 0) { toast('价格须为非负整数', 'error'); break; }
+                try {
+                    await post('/api/admin/frames', row);
+                    closeModal();
+                    forceRefresh = true;
+                    toast('款式已保存', 'success');
+                    await renderRoute();
+                } catch (e) { toast(e.message, 'error'); }
+                break;
+            }
+            case 'frame-price': {
+                const f = state.frames.items.find(x => x.id === ds.id);
+                const input = document.querySelector('[data-frame-price="' + ds.id + '"]');
+                const price = Number(input && input.value);
+                if (!f) break;
+                if (!Number.isInteger(price) || price < 0) { toast('价格须为非负整数', 'error'); break; }
+                try {
+                    await post('/api/admin/frames', framePayload(Object.assign({}, f, { price: price })));
+                    forceRefresh = true;
+                    toast(`「${f.name}」价格已改为 ${price} 鹅币`, 'success');
+                    await renderRoute();
+                } catch (e) { toast(e.message, 'error'); }
+                break;
+            }
+            case 'frame-toggle': {
+                const f = state.frames.items.find(x => x.id === ds.id);
+                if (!f) break;
+                try {
+                    await post('/api/admin/frames', framePayload(Object.assign({}, f, { enabled: !f.enabled })));
+                    forceRefresh = true;
+                    toast(f.enabled ? '已下架' : '已上架', 'success');
+                    await renderRoute();
+                } catch (e) { toast(e.message, 'error'); }
+                break;
+            }
+            case 'frame-delete': {
+                const f = state.frames.items.find(x => x.id === ds.id);
+                if (!f) break;
+                confirmAction({
+                    title: '删除头像框',
+                    message: `确定删除「${f.name}」（${f.id}）？已有人购买的话会拒绝删除，请改用下架。`,
+                    confirmText: '删除',
+                    danger: true,
+                    onConfirm: async () => {
+                        try {
+                            await post('/api/admin/frames/delete', { id: ds.id });
+                            forceRefresh = true;
+                            toast('款式已删除', 'success');
+                            await renderRoute();
+                        } catch (e) { toast(e.message, 'error'); }
                     }
                 });
                 break;

@@ -87,7 +87,7 @@ export async function handlePlayFollowList(request, env, corsHeaders, userId, ty
 
     const { data: profiles } = await supabase
       .from('gh_play_profile')
-      .select('id, nickname, avatar_url, bio, post_count, follower_count, following_count, created_at')
+      .select('id, nickname, avatar_url, bio, frame_id, post_count, follower_count, following_count, created_at')
       .in('id', ids);
 
     const map = new Map((profiles || []).map(p => [p.id, p]));

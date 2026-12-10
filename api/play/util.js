@@ -22,6 +22,7 @@ function publicProfile(p) {
     nickname: p.nickname || '',
     avatar_url: p.avatar_url || '',
     bio: p.bio || '',
+    frame_id: p.frame_id || null,
     post_count: p.post_count || 0,
     follower_count: p.follower_count || 0,
     following_count: p.following_count || 0,
@@ -62,7 +63,7 @@ async function loadProfiles(env, ids) {
   const supabase = makeSupabase(env);
   const { data } = await supabase
     .from('gh_play_profile')
-    .select('id, nickname, avatar_url, bio, post_count, follower_count, following_count, created_at')
+    .select('id, nickname, avatar_url, bio, frame_id, post_count, follower_count, following_count, created_at')
     .in('id', uniq);
   (data || []).forEach(p => map.set(p.id, p));
   return map;

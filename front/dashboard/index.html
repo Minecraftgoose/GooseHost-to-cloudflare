@@ -61,7 +61,7 @@
     <!-- 全部用根绝对路径：本页会被 200 rewrite 到 /dashboard/deploy、/dashboard/mysite/xxx 等
          不同深度的 URL，相对路径会随地址栏变化而解析错。带 ?v= 的资源在 _headers 里长缓存，
          改内容时把版本号 +1 即可让浏览器拿新文件。 -->
-    <link rel="stylesheet" href="/dashboard/style.css?v=20261209e">
+    <link rel="stylesheet" href="/dashboard/style.css?v=20261210b">
     <link rel="stylesheet" href="/dashboard/copilot.css?v=20261125">
     <link rel="stylesheet" href="/theme.css?v=20261209c">
 </head>
@@ -457,9 +457,17 @@
                         <label for="pfAvatar">头像 URL</label>
                         <input id="pfAvatar" class="gh-input" placeholder="https://… 图片直链">
                         <div class="gh-avatar-preview">
-                            <img id="pfAvatarPreview" alt="头像预览">
-                            <span id="pfAvatarFallback" class="gh-avatar-fallback">?</span>
+                            <div class="gh-pf-avatar-stage" id="pfAvatarStage">
+                                <img id="pfAvatarPreview" alt="头像预览">
+                                <span id="pfAvatarFallback" class="gh-avatar-fallback">?</span>
+                                <img id="pfFrameOverlay" class="gh-pf-frame" alt="" aria-hidden="true" hidden>
+                            </div>
                         </div>
+                    </div>
+                    <div class="gh-field">
+                        <label>头像框</label>
+                        <div class="gh-pf-frames" id="pfFrames"><div class="gh-shop-muted">载入中…</div></div>
+                        <div class="gh-shop-muted">已兑换的框在这里佩戴或卸下，会同步到广场。还没有？<a href="#" onclick="navigateTo('shop','avatar');return false;">去商店看看</a>。</div>
                     </div>
                     <div class="gh-field">
                         <label for="pfBio">简介</label>
@@ -583,23 +591,37 @@
                     </div>
                 </div>
 
-                <!-- ② 头像框 -->
+                <!-- ② 头像框：商店用鹅币购买，个人资料设置里佩戴 -->
                 <div class="shop-view" id="shopViewAvatar" data-shop-view="avatar" role="tabpanel">
-                    <div class="card gh-sub-card gh-category-card">
+                    <div class="card gh-sub-card gh-frame-card">
                         <div class="gh-category-hero">
                             <span class="gh-category-icon"><i class="fas fa-id-badge" aria-hidden="true"></i></span>
                             <div class="gh-category-head">
                                 <div class="gh-category-title">头像框</div>
                                 <div class="gh-category-sub">给广场资料卡里的头像加一圈装饰</div>
                             </div>
-                            <span class="gh-category-badge">筹备中</span>
+                            <span class="gh-category-badge" id="frameCountBadge">鹅币兑换</span>
                         </div>
-                        <div class="gh-shop-muted">换上季节限定或活动纪念款，在广场里一眼就能被认出来。兑换后可在「编辑资料」里随时切换。</div>
-                        <div class="gh-category-features">
-                            <span><i class="fas fa-check" aria-hidden="true"></i> 多款样式轮换</span>
-                            <span><i class="fas fa-check" aria-hidden="true"></i> 鹅币直接兑换</span>
-                            <span><i class="fas fa-check" aria-hidden="true"></i> 随时切换与卸下</span>
+
+                        <div class="gh-frame-stage">
+                            <div class="gh-frame-preview" id="framePreview">
+                                <div class="gh-frame-avatar" id="frameAvatar"></div>
+                                <img class="gh-frame-overlay" id="frameOverlay" alt="" aria-hidden="true">
+                            </div>
+                            <div class="gh-frame-stage-info">
+                                <div class="gh-frame-name" id="frameCurrentName">载入中…</div>
+                                <div class="gh-frame-desc" id="frameCurrentDesc"></div>
+                                <div class="gh-frame-tags"><span id="frameCurrentTag" class="gh-frame-tag"></span></div>
+                                <div class="gh-frame-actions">
+                                    <button type="button" class="gh-frame-clear" id="frameClearBtn" onclick="selectFrame('')">先不戴</button>
+                                    <button type="button" class="btn btn-primary" id="frameActionBtn" onclick="frameAction()" disabled>载入中…</button>
+                                </div>
+                                <div class="gh-frame-balance gh-shop-muted" id="frameBalanceLine"></div>
+                                <div class="gh-shop-muted">购买后可在「我的 → 个人资料设置」里佩戴；佩戴会同步到广场资料卡和帖子。</div>
+                            </div>
                         </div>
+
+                        <div class="gh-frame-grid" id="frameGrid" role="listbox" aria-label="头像框款式"></div>
                     </div>
                 </div>
 
@@ -847,7 +869,7 @@
 
     <script type="module" src="/squircle.js?v=20261207c"></script>
     <script src="/auth-session.js?v=20261125"></script>
-    <script src="/dashboard/app.js?v=20261209e"></script>
+    <script src="/dashboard/app.js?v=20261210b"></script>
     <!-- showcase.js 是加图时唯一要动的文件，故意不带版本号：
          _headers 对它用 must-revalidate，改完刷新就生效，不用同步改 index.html。 -->
     <script src="/dashboard/showcase.js"></script>

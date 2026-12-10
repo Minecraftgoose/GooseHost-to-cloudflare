@@ -105,20 +105,44 @@
         return safeImgUrl(v) || '#';
     }
 
+    // 头像框款式表（公开接口），首屏渲染前拉一次即可
+    const FRAME_CATALOG = {};
+    function frameUrl(v) {
+        const s = String(v || '').trim();
+        return (s.startsWith('/') && !s.startsWith('//')) ||
+            /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+    }
+    async function loadFrameCatalog() {
+        try {
+            const res = await fetch(API_URL + '/api/frames');
+            const d = await res.json();
+            (d.frames || []).forEach(f => { FRAME_CATALOG[f.id] = f; });
+        } catch (_) { }
+    }
+
     // 首字母兜底文案存在 data-fb 上，加载失败时由委托 handler 用 textContent 替换，
     // 不再走 innerHTML / 内联 onerror 拼接 HTML
     function avatarHtml(author, cls) {
         cls = cls || '';
         const nick = (author && author.nickname) || '鹅';
         const initial = esc(nick.slice(0, 1));
+        let inner;
         if (author && author.avatar_url) {
             const src = safeImgUrl(author.avatar_url);
-            if (src) {
-                return `<img class="pg-avatar ${cls}" src="${esc(src)}" alt="${esc(nick)}" data-fb="${initial}">`;
-            }
+            if (src) inner = `<img class="pg-avatar ${cls}" src="${esc(src)}" alt="${esc(nick)}" data-fb="${initial}">`;
         }
-        const extra = (author && author.is_ai) ? ' ai' : '';
-        return `<span class="pg-avatar ${cls}${extra}">${initial}</span>`;
+        if (!inner) {
+            const extra = (author && author.is_ai) ? ' ai' : '';
+            inner = `<span class="pg-avatar ${cls}${extra}">${initial}</span>`;
+        }
+        const f = (author && author.frame_id) ? FRAME_CATALOG[author.frame_id] : null;
+        // 列表头像只有 32-72px，用 384px 缩略图足够，别拉 1536px 原图
+        const overlay = f && (frameUrl(f.thumb_url) || frameUrl(f.image_url));
+        if (!overlay) return inner;
+        return `<span class="pg-avatar-wrap ${cls}" style="--frame-inner:${Number(f.inner_ratio) || 0.75}">` +
+            `<span class="pg-avatar-inner">${inner}</span>` +
+            `<img class="pg-avatar-frame" src="${esc(overlay)}" alt="" aria-hidden="true" loading="lazy">` +
+            `</span>`;
     }
 
     // ------------------------------------------------------------------ 启动
@@ -127,8 +151,8 @@
         const bg = $('#bgLayer');
         if (bg) bg.classList.add('loaded');
 
-        // API 地址
-        fetch(API_URL_FALLBACK + '/api/config')
+        // API 地址：留个 Promise，后面拉头像框款式表时要等它就绪
+        const configReady = fetch(API_URL_FALLBACK + '/api/config')
             .then(r => r.json())
             .then(d => { if (d && d.apiUrl) API_URL = d.apiUrl; })
             .catch(() => {});
@@ -142,6 +166,7 @@
             if (!el || el.tagName !== 'IMG') return;
             const previewBox = el.closest && el.closest('.pg-site-preview');
             if (previewBox) { previewBox.style.display = 'none'; return; }
+            if (el.classList.contains('pg-avatar-frame')) { el.style.display = 'none'; return; }
             if (!el.classList.contains('pg-avatar')) return;
             const fb = el.getAttribute('data-fb');
             if (fb == null) return;
@@ -152,6 +177,7 @@
         }, true);
 
         (async () => {
+            await configReady;
             if (token) {
                 const r = await api('/api/me');
                 if (r.ok && r.data && r.data.profile) {
@@ -161,6 +187,7 @@
                     localStorage.removeItem('sb_user');
                 }
             }
+            await loadFrameCatalog();
             syncPublishEntry();
             renderMeCard();
             route();
