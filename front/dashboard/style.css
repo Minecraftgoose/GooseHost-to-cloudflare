@@ -2664,6 +2664,13 @@
             background: var(--accent, #02ff8e); box-shadow: 0 0 8px rgba(2,255,142,0.6);
         }
         .gh-frame-balance { margin-top: 0.1rem; }
+        .gh-frame-error {
+            grid-column: 1 / -1; display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
+            padding: 0.9rem 1rem; border-radius: 14px;
+            border: 1px solid rgba(255,138,138,0.3); background: rgba(255,138,138,0.07);
+            color: var(--gh-fg-2, rgba(255,255,255,0.75)); font-size: 0.84rem; line-height: 1.6;
+        }
+        html[data-theme="light"] .gh-frame-error { background: rgba(138,0,0,0.05); border-color: rgba(138,0,0,0.2); }
 
         /* 个人资料设置：已拥有款式选择器 */
         .gh-pf-frames {
