@@ -167,10 +167,19 @@
 
         async function frameApi(path, opts) {
             const o = opts || {};
-            const res = await apiFetch(API_URL + path, Object.assign({}, o, {
-                headers: Object.assign({}, o.headers || {}, { Authorization: `Bearer ${token}` }),
-            }));
-            return { ok: res.ok, data: await res.json().catch(() => ({})) };
+            try {
+                const res = await apiFetch(API_URL + path, Object.assign({}, o, {
+                    headers: Object.assign({}, o.headers || {}, { Authorization: `Bearer ${token}` }),
+                }));
+                let data = {};
+                try { data = await res.json(); } catch { }
+                return { ok: res.ok, status: res.status, data };
+            } catch (e) {
+                // 网络层失败（DNS、边缘策略拦截、连接被重置）时 apiFetch 直接抛错。
+                // 必须在这里兜住：否则 loadFrameMine 会变成未处理的 rejection，
+                // 商店永远卡在「载入中…」，控制台只剩一句 Failed to load resource。
+                return { ok: false, networkError: true, data: { error: '无法连接服务器' } };
+            }
         }
 
         /** 公开款式表：不进商店也能把「我的」页和广场里的框画出来 */
@@ -262,7 +271,21 @@
             const r = await frameApi('/api/frames/mine');
             if (!r.ok) {
                 const grid = document.getElementById('frameGrid');
-                if (grid) grid.innerHTML = `<div class="gh-shop-muted">${escapeHtml(r.data.error || '头像框载入失败')}</div>`;
+                const btn = document.getElementById('frameActionBtn');
+                const nameEl = document.getElementById('frameCurrentName');
+                const descEl = document.getElementById('frameCurrentDesc');
+                if (btn) { btn.disabled = true; btn.textContent = '暂不可用'; }
+                if (nameEl) nameEl.textContent = '头像框暂时连不上';
+                if (descEl) descEl.textContent = r.networkError
+                    ? '确认 Worker 已部署、边缘策略放行了 /api/frames/*，然后点重试。'
+                    : '确认数据库初始化脚本已执行，或稍后再试。';
+                if (grid) {
+                    const msg = r.networkError
+                        ? '连不上鹅币商店的服务器（请求没到达 Worker）。多半是 Worker 还没部署，或边缘策略没放行 /api/frames/* 与 OPTIONS 预检。'
+                        : (r.data.error || '头像框载入失败');
+                    grid.innerHTML = `<div class="gh-frame-error">${escapeHtml(msg)}` +
+                        `<button type="button" class="gh-frame-clear" onclick="loadFrameMine()">重试</button></div>`;
+                }
                 return;
             }
             frameCatalog = r.data.frames || [];
@@ -390,6 +413,10 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ frame_id: id }),
                 });
+                if (r.networkError) {
+                    showToast('连不上服务器，请确认 Worker 已部署且 /api/frames/* 已放行', 'error');
+                    return;
+                }
                 if (!r.ok) {
                     showToast(r.data.error || '购买失败', 'error');
                     return;
@@ -411,6 +438,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ frame_id: id }),
                 });
+                if (r.networkError) { showToast('连不上服务器，请稍后重试', 'error'); return; }
                 if (!r.ok) { showToast(r.data.error || '佩戴失败', 'error'); return; }
                 frameEquipped = r.data.equipped || null;
                 showToast(frameEquipped ? '已佩戴' : '已卸下');
