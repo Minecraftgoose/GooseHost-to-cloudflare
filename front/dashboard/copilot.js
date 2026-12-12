@@ -2,6 +2,14 @@
     'use strict';
     var API_FALLBACK = 'https://page.goose.cc.cd';
 
+    // 旧版虚拟文件系统在浏览器里留下的数据库；功能已移除，顺手清掉，不阻塞渲染。
+    // 聊天记录用的是另一个库（goosehost_copilot_chat），不在这里。
+    try {
+        if (typeof indexedDB !== 'undefined' && indexedDB.deleteDatabase) {
+            indexedDB.deleteDatabase('goosehost_copilot_vfs');
+        }
+    } catch (e) { }
+
     // 统一走后端代理 /api/ai/chat：模型与 API Key 一律由服务端（AI_API_KEYS /
     // AI_PROVIDER / AI_MODEL 等环境变量）配置，前端不再支持自定义 endpoint / apiKey / model。
     function chatEndpoint() {
@@ -11,12 +19,12 @@
     }
     /* ===== 引擎 / 模型选择器 =====
        两套引擎：
-         · goose —— 原有 GooseHost Copilot，带建站工具链，服务端默认 provider
+         · goose —— 原有 GooseHost Copilot，服务端默认 provider
          · agnes —— 外部融合模型，支持联网检索、深度思考、生图
        前端只发「引擎标识 + 模型名」，Key 全在后端环境变量里，永不外泄。 */
     /* ===== 模型（唯一需要用户选的东西）=====
        能力不再按引擎割裂：联网检索与深度思考由服务端默认开启（换哪个模型都有），
-       生图与建站一样是「工具」，由模型自己判断要不要调。
+       站点管理、联网检索、生图都是「工具」，由模型自己判断要不要调。
        所以这里只描述模型本身，不再有 caps / 模式 / 开关。 */
     var ENGINES = [
         { id: 'goose',       label: 'GooseHost Copilot', provider: null,    model: null,              tools: true },
@@ -122,13 +130,12 @@
     function syncPlaceholder() {
         var input = document.getElementById('copInput');
         if (!input) return;
-        // 一句话既能建站也能生图：具体做什么由模型自己判断并调工具
-        input.placeholder = '描述你想要的页面，或说「画一张…」，Enter 发送';
+        input.placeholder = '问我站点、平台数据，或说「画一张…」，Enter 发送';
     }
 
     function buildChatBody(messages, stream) {
         var body = { messages: messages, temperature: 0.3 };
-        // 工具对所有模型开放：建站文件工具 + 生图工具一视同仁，
+        // 工具对所有模型开放：站点管理 + 联网检索 + 生图一视同仁，
         // 用不用、什么时候用由模型自己判断，用户不需要切模式。
         body.tools = TOOLS;
         if (currentEngine.provider) body.provider = currentEngine.provider;
@@ -148,11 +155,7 @@
             + '</svg>';
     }
     var PUBLIC_BASE = window.COPILOT_PUBLIC_BASE || 'https://page.goose.cc.cd';
-    var SITE_PREFIX = { html: '/s/', md: '/md/', project: '/p/' };               
-    var MAX_FILES = 50;                 
     var MAX_FILE_SIZE = 200 * 1024;     
-    var MAX_TOTAL = 2 * 1024 * 1024;    
-    var MAX_ZIP_B64 = 3 * 1024 * 1024;  
     var ALLOWED_EXTS = new Set([
         'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
         'json', 'txt', 'text', 'svg', 'xml', 'yml', 'yaml', 'toml',
@@ -160,11 +163,6 @@
         'c', 'cpp', 'cc', 'h', 'hpp', 'java', 'go', 'rs',
         'sh', 'bash', 'zsh', 'vue', 'svelte', 'wasm'
     ]);
-    var BLOCKED_HINT = {
-        png: 'PNG 位图', jpg: 'JPG 位图', jpeg: 'JPEG 位图', gif: 'GIF 动图',
-        webp: 'WebP 位图', ico: 'ICO 图标', bmp: 'BMP 位图',
-        ttf: '字体文件', woff: '字体文件', woff2: '字体文件', otf: '字体文件', eot: '字体文件'
-    };
     function extOf(path) {
         var dot = String(path).lastIndexOf('.');
         return dot === -1 ? '' : String(path).slice(dot + 1).toLowerCase();
@@ -227,593 +225,15 @@
             + '\n访问地址：html → ' + PUBLIC_BASE.replace(/\/$/, '') + '/s/<slug>'
             + '，md → /md/<slug>，project → /p/<slug>';
     }
-    var SLUG_RE = /^[A-Za-z0-9_\-.~]{1,64}$/;
-    function validateForDeploy(files) {
-        var errors = [];
-        var ok = [];
-        var total = 0;
-        if (!files.length) errors.push('沙箱为空，先写点东西再部署');
-        if (files.length > MAX_FILES) errors.push('文件数量 ' + files.length + ' 个，超过上限 ' + MAX_FILES + ' 个');
-        for (var i = 0; i < files.length; i++) {
-            var f = files[i];
-            var ext = extOf(f.path);
-            var size = f.binary ? (f.blob ? f.blob.size : 0) : (f.content ? f.content.length : 0);
-            if (BLOCKED_HINT[ext]) {
-                errors.push('不支持的文件类型：' + f.path + '（' + BLOCKED_HINT[ext] + ' 被后端拒绝）。'
-                    + '图片请改用 SVG 内联或 .svg 文件，字体请改用系统字体或外部 CDN');
-                continue;
-            }
-            if (!ALLOWED_EXTS.has(ext)) {
-                errors.push('不允许的文件类型：' + f.path + '（扩展名 .' + (ext || '无') + ' 不在白名单）');
-                continue;
-            }
-            if (size > MAX_FILE_SIZE) {
-                errors.push('单文件超过 200KB：' + f.path + '（' + Math.ceil(size / 1024) + 'KB）');
-                continue;
-            }
-            total += size;
-            ok.push(f);
-        }
-        if (total > MAX_TOTAL) {
-            errors.push('解压后总计 ' + (total / 1024 / 1024).toFixed(2) + 'MB，超过 2MB 上限');
-        }
-        return { files: ok, total: total, errors: errors };
-    }
+
     var MAX_ROUNDS = 12;          
     var MAX_OUT = 8000;           
     var mounted = false;
-    var VFS = (function () {
-        var DB = 'goosehost_copilot_vfs', VER = 1, STORE = 'nodes', dbp = null, rootp = null;
-        function open() {
-            if (dbp) return dbp;
-            dbp = new Promise(function (res, rej) {
-                var r = indexedDB.open(DB, VER);
-                r.onupgradeneeded = function () {
-                    var db = r.result;
-                    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'path' });
-                };
-                r.onsuccess = function () { res(r.result); };
-                r.onerror = function () { rej(r.error); };
-            });
-            return dbp;
-        }
-        function ensureRoot() {
-            if (!rootp) {
-                rootp = open().then(function (db) {
-                    return new Promise(function (res, rej) {
-                        var t = db.transaction(STORE, 'readwrite');
-                        t.objectStore(STORE).put({ path: '/', type: 'dir', updatedAt: Date.now() });
-                        t.oncomplete = function () { res(true); };
-                        t.onerror = t.onabort = function () { rej(t.error); };
-                    });
-                });
-            }
-            return rootp;
-        }
-        function run(mode, fn) {
-            return ensureRoot().then(function () { return open(); }).then(function (db) {
-                return new Promise(function (res, rej) {
-                    var t = db.transaction(STORE, mode), s = t.objectStore(STORE), out;
-                    try { out = fn(s); } catch (e) { rej(e); return; }
-                    t.oncomplete = function () { res(out && 'result' in out ? out.result : undefined); };
-                    t.onerror = t.onabort = function () { rej(t.error); };
-                });
-            });
-        }
-        function norm(p) {
-            p = String(p == null ? '' : p).trim().replace(/\\/g, '/');
-            if (!p) return '/';
-            if (!p.startsWith('/')) p = '/' + p;
-            var out = [], segs = p.split('/');
-            for (var i = 0; i < segs.length; i++) {
-                var seg = segs[i];
-                if (!seg || seg === '.') continue;
-                if (seg === '..') out.pop(); else out.push(seg);
-            }
-            return '/' + out.join('/');
-        }
-        function dirname(p) { p = norm(p); var i = p.lastIndexOf('/'); return i <= 0 ? '/' : p.slice(0, i); }
-        function basename(p) { p = norm(p); return p === '/' ? '/' : p.slice(p.lastIndexOf('/') + 1); }
-        function parents(p) { var out = [], d = dirname(p); while (d && d !== '/') { out.push(d); d = dirname(d); } return out; }
-        function all() { return run('readonly', function (s) { return s.getAll(); }).then(function (r) { return r || []; }); }
-        function get(p) { return run('readonly', function (s) { return s.get(norm(p)); }); }
-        function put(node) { return run('readwrite', function (s) { return s.put(node); }); }
-        function del(p) { return run('readwrite', function (s) { return s.delete(norm(p)); }); }
-        async function clear() {
-            await run('readwrite', function (s) { return s.clear(); });
-            rootp = null;                 
-            await ensureRoot();
-        }
-        async function writeFile(p, content, binary, meta) {
-            p = norm(p);
-            var ps = parents(p);
-            for (var i = 0; i < ps.length; i++) await put({ path: ps[i], type: 'dir', updatedAt: Date.now() });
-            await put(Object.assign({ path: p, type: 'file', content: content, binary: !!binary, updatedAt: Date.now() }, meta || {}));
-            return p;
-        }
-        async function mkdir(p) {
-            p = norm(p);
-            var ps = parents(p).concat([p]);
-            for (var i = 0; i < ps.length; i++) await put({ path: ps[i], type: 'dir', updatedAt: Date.now() });
-            return p;
-        }
-        async function readFile(p) {
-            var n = await get(p);
-            if (!n) throw new Error('ENOENT: 文件不存在 → ' + norm(p));
-            if (n.type === 'dir') throw new Error('EISDIR: 这是一个目录 → ' + norm(p));
-            return n;
-        }
-        async function exists(p) { return !!(await get(p)); }
-        async function list(p) {
-            p = norm(p);
-            var nodes = await all();
-            var prefix = p === '/' ? '/' : p + '/', out = [];
-            for (var i = 0; i < nodes.length; i++) {
-                var n = nodes[i];
-                if (n.path === p || n.path.indexOf(prefix) !== 0) continue;
-                if (n.path.slice(prefix.length).indexOf('/') !== -1) continue;
-                out.push(n);
-            }
-            return out.sort(function (a, b) {
-                if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
-                return a.path.localeCompare(b.path);
-            });
-        }
-        async function remove(p, recursive) {
-            p = norm(p);
-            var nodes = await all();
-            var group = nodes.filter(function (n) { return n.path === p || n.path.indexOf(p === '/' ? '/' : p + '/') === 0; });
-            if (!group.length) throw new Error('ENOENT: 不存在 → ' + p);
-            if (group.length > 1 && !recursive) throw new Error('ENOTEMPTY: 目录非空，请使用 rm -r');
-            for (var i = 0; i < group.length; i++) await del(group[i].path);
-            if (p === '/') { rootp = null; await ensureRoot(); }
-            return group.length;
-        }
-        async function move(a, b) {
-            a = norm(a); b = norm(b);
-            var nodes = await all();
-            var group = nodes.filter(function (n) { return n.path === a || n.path.indexOf(a + '/') === 0; });
-            if (!group.length) throw new Error('ENOENT: 不存在 → ' + a);
-            for (var i = 0; i < group.length; i++) {
-                var n = group[i], np = b + n.path.slice(a.length);
-                await put(Object.assign({}, n, { path: np }));
-                if (np !== n.path) await del(n.path);
-            }
-            return b;
-        }
-        async function copy(a, b) {
-            a = norm(a); b = norm(b);
-            var nodes = await all();
-            var group = nodes.filter(function (n) { return n.path === a || n.path.indexOf(a + '/') === 0; });
-            if (!group.length) throw new Error('ENOENT: 不存在 → ' + a);
-            for (var i = 0; i < group.length; i++) {
-                var n = group[i], np = b + n.path.slice(a.length);
-                await put(Object.assign({}, n, { path: np, updatedAt: Date.now() }));
-            }
-            return b;
-        }
-        async function grep(pattern, p, ignoreCase) {
-            p = norm(p || '/');
-            var re;
-            try { re = new RegExp(pattern, ignoreCase ? 'gi' : 'g'); }
-            catch (e) { throw new Error('正则非法: ' + pattern); }
-            var nodes = await all(), hits = [], total = 0;
-            for (var i = 0; i < nodes.length; i++) {
-                var n = nodes[i];
-                if (n.type !== 'file' || n.binary) continue;
-                if (p !== '/' && n.path !== p && n.path.indexOf(p === '/' ? '/' : p + '/') !== 0) continue;
-                var lines = String(n.content).split('\n');
-                for (var j = 0; j < lines.length; j++) {
-                    re.lastIndex = 0;
-                    if (re.test(lines[j])) { hits.push(n.path + ':' + (j + 1) + ': ' + lines[j]); total++; }
-                    if (hits.length >= 200) break;
-                }
-                if (hits.length >= 200) break;
-            }
-            return { hits: hits, truncated: total >= 200 };
-        }
-        async function tree(p) {
-            var nodes = (await all()).filter(function (n) { return n.type === 'file'; }).map(function (n) { return n.path; });
-            return nodes.sort();
-        }
-        async function exportFiles(dir) {
-            dir = norm(dir || '/');
-            var nodes = await all(), out = [];
-            for (var i = 0; i < nodes.length; i++) {
-                var n = nodes[i];
-                if (n.type !== 'file') continue;
-                if (dir !== '/' && n.path !== dir && n.path.indexOf(dir + '/') !== 0) continue;
-                out.push({ path: n.path, content: n.content, binary: !!n.binary, generated: !!n.generated });
-            }
-            return out;
-        }
-        return {
-            norm: norm, dirname: dirname, basename: basename, all: all, get: get, clear: clear,
-            writeFile: writeFile, mkdir: mkdir, readFile: readFile, exists: exists, list: list,
-            remove: remove, move: move, copy: copy, grep: grep, tree: tree, exportFiles: exportFiles
-        };
-    })();
-    var Shell = {
-        cwd: '/',
-        resolve: function (p) {
-            if (!p || p === '.') return this.cwd;
-            if (p === '..') return VFS.dirname(this.cwd);
-            if (p === '~' || p === '/') return '/';
-            return VFS.norm(p.startsWith('/') ? p : (this.cwd === '/' ? '' : this.cwd) + '/' + p);
-        },
-        tokenize: function (line) {
-            var out = [], cur = '', q = null;
-            for (var i = 0; i < line.length; i++) {
-                var c = line[i];
-                if (q) { if (c === q) q = null; else cur += c; continue; }
-                if (c === '"' || c === "'") { q = c; continue; }
-                if (/\s/.test(c)) { if (cur) { out.push(cur); cur = ''; } continue; }
-                cur += c;
-            }
-            if (cur) out.push(cur);
-            return out;
-        },
-        run: function (line) { return runLine(String(line || '').trim()); }
-    };
-    async function runLine(line) {
-        if (!line) return '';
-        var parts = splitPipe(line);
-        var stdin = '';
-        for (var i = 0; i < parts.length; i++) {
-            stdin = await runOne(parts[i], stdin);
-        }
-        return stdin;
-    }
-    function splitPipe(line) {
-        var out = [], cur = '', q = null;
-        for (var i = 0; i < line.length; i++) {
-            var c = line[i];
-            if (q) { cur += c; if (c === q) q = null; continue; }
-            if (c === '"' || c === "'") { q = c; cur += c; continue; }
-            if (c === '|') { out.push(cur); cur = ''; continue; }
-            cur += c;
-        }
-        out.push(cur);
-        return out.map(function (s) { return s.trim(); }).filter(Boolean);
-    }
-    async function runOne(seg, stdin) {
-        var redirect = null, m = seg.match(/(>>?>?)\s*([^\s>|]+)\s*$/);
-        if (m && (m[1] === '>' || m[1] === '>>')) {
-            redirect = { mode: m[1], path: m[2] };
-            seg = seg.slice(0, m.index).trim();
-        }
-        var tk = Shell.tokenize(seg);
-        if (!tk.length) return stdin;
-        var cmd = tk[0], args = tk.slice(1);
-        var out = await execCmd(cmd, args, stdin);
-        if (redirect) {
-            var p = Shell.resolve(redirect.path);
-            if (redirect.mode === '>>') {
-                var old = '';
-                try { old = (await VFS.readFile(p)).content || ''; } catch (e) { old = ''; }
-                await VFS.writeFile(p, old + out);
-            } else {
-                await VFS.writeFile(p, out);
-            }
-            refreshTree();
-            return '';
-        }
-        return out;
-    }
-    async function execCmd(cmd, args, stdin) {
-        var flags = args.filter(function (a) { return a.charAt(0) === '-'; }).join('');
-        var pos = args.filter(function (a) { return a.charAt(0) !== '-'; });
-        switch (cmd) {
-            case 'help':
-                return [
-                    'GooseHost Copilot 沙箱命令：',
-                    '',
-                    '  查看',
-                    '  ls [-l] [path]',
-                    '    列出目录，-l 显示大小',
-                    '  cat <file>',
-                    '    查看文件内容',
-                    '  tree',
-                    '    列出沙箱全部文件',
-                    '  pwd',
-                    '    显示当前路径',
-                    '  head [-n N] <file>',
-                    '    查看开头 N 行，默认 10 行',
-                    '  tail [-n N] <file>',
-                    '    查看结尾 N 行，默认 10 行',
-                    '  wc [-l] <file>',
-                    '    统计字符数与行数',
-                    '',
-                    '  编辑',
-                    '  cd <dir>',
-                    '    切换目录，.. 上级，/ 根目录',
-                    '  echo <text> [> file]',
-                    '    输出文本，带 > 则写入文件',
-                    '  mkdir [-p] <dir>',
-                    '    创建目录',
-                    '  touch <file>',
-                    '    创建空文件',
-                    '  rm [-r] <path>',
-                    '    删除文件，加 -r 删目录',
-                    '  mv <src> <dst>',
-                    '    移动或重命名',
-                    '  cp <src> <dst>',
-                    '    复制',
-                    '',
-                    '  搜索',
-                    '  grep [-i] <pat> [path]',
-                    '    搜索文件内容，-i 忽略大小写',
-                    '',
-                    '  发布与导出',
-                    '  zip [out.zip] [dir]',
-                    '    把沙箱打成 zip',
-                    '  deploy <slug> [dir] [--force]',
-                    '    发布站点，--force 覆盖旧站',
-                    '  download <file>',
-                    '    导出文件到本地',
-                    '',
-                    '  其他',
-                    '  wipe',
-                    '    清空整个沙箱',
-                    '  clear',
-                    '    清屏',
-                    '  help',
-                    '    显示本帮助',
-                    '',
-                    '  管道与重定向',
-                    '  支持 | 管道与 > >> 重定向',
-                    '  例：grep -i title / | head',
-                ].join('\n');
-            case 'pwd': return Shell.cwd;
-            case 'cd': {
-                var t = Shell.resolve(pos[0] || '/');
-                var node = await VFS.get(t);
-                if (!node) throw new Error('cd: 目录不存在 → ' + t);
-                if (node.type !== 'dir') throw new Error('cd: 不是目录 → ' + t);
-                Shell.cwd = t;
-                return '';
-            }
-            case 'ls': {
-                var dir = Shell.resolve(pos[0] || Shell.cwd);
-                var items = await VFS.list(dir);
-                if (!items.length) return '（空目录）';
-                if (flags.indexOf('l') !== -1) {
-                    return items.map(function (n) {
-                        var size = n.type === 'file' ? String(n.content == null ? 0 : n.content.length) : '-';
-                        return (n.type === 'dir' ? 'd' : '-') + 'rw-r--r--  ' + pad(size, 8) + '  ' + relLabel(n.path, dir, true);
-                    }).join('\n');
-                }
-                return items.map(function (n) { return relLabel(n.path, dir, true); }).join('  ');
-            }
-            case 'cat': {
-                if (!pos.length) return stdin;
-                var chunks = [];
-                for (var i = 0; i < pos.length; i++) {
-                    var f = await VFS.readFile(Shell.resolve(pos[i]));
-                    chunks.push(f.binary ? '[二进制文件 ' + f.path + ']' : f.content);
-                }
-                return chunks.join('\n');
-            }
-            case 'echo': {
-                var text = args.join(' ');
-                text = stdin ? (text ? text + '\n' + stdin : stdin) : text;
-                return text + '\n';   
-            }
-            case 'mkdir': {
-                var d = Shell.resolve(pos[0]);
-                await VFS.mkdir(d);
-                refreshTree();
-                return '';
-            }
-            case 'touch': {
-                var tp = Shell.resolve(pos[0]);
-                if (!(await VFS.exists(tp))) await VFS.writeFile(tp, '');
-                refreshTree();
-                return '';
-            }
-            case 'rm': {
-                var rp = Shell.resolve(pos[0]);
-                var n = await VFS.remove(rp, flags.indexOf('r') !== -1);
-                refreshTree();
-                return '已删除 ' + n + ' 个节点';
-            }
-            case 'mv': await VFS.move(Shell.resolve(pos[0]), Shell.resolve(pos[1])); refreshTree(); return '已移动';
-            case 'cp': await VFS.copy(Shell.resolve(pos[0]), Shell.resolve(pos[1])); refreshTree(); return '已复制';
-            case 'grep': {
-                var pat = pos[0];
-                var target = pos[1] ? Shell.resolve(pos[1]) : Shell.cwd;
-                var r = await VFS.grep(pat, target, flags.indexOf('i') !== -1);
-                return r.hits.length ? r.hits.join('\n') + (r.truncated ? '\n…（结果过多已截断）' : '') : '无匹配';
-            }
-            case 'tree': {
-                var files = await VFS.tree();
-                if (!files.length) return '（沙箱为空）';
-                return files.map(function (p) { return p.slice(1); }).join('\n');
-            }
-            case 'wc': {
-                var src = pos.length ? (await VFS.readFile(Shell.resolve(pos[0]))).content : stdin;
-                var lines = String(src).split('\n').length;
-                return (flags.indexOf('l') !== -1 ? '' : String(src).length + ' ') + lines;
-            }
-            case 'head': case 'tail': {
-                var body = pos.length ? (await VFS.readFile(Shell.resolve(pos[0]))).content : stdin;
-                var arr = String(body).split('\n');
-                var k = parseInt((flags.match(/\d+/) || [10])[0], 10) ||
-                    parseInt((args.join(' ').match(/-n\s*(\d+)/) || [])[1] || 10, 10);
-                return (cmd === 'head' ? arr.slice(0, k) : arr.slice(-k)).join('\n');
-            }
-            case 'zip': {
-                var outZip = pos[0] || 'site.zip';
-                var srcDir = pos[1] ? Shell.resolve(pos[1]) : '/';
-                var info = await packZip(srcDir, outZip);
-                refreshTree();
-                return '已打包 ' + info.count + ' 个文件 → ' + info.path + '（' + fmtSize(info.size) + '）';
-            }
-            case 'deploy': {
-                var slug = pos[0];
-                var dir = pos[1] && pos[1].charAt(0) !== '-' ? Shell.resolve(pos[1]) : '/';
-                if (!slug || slug.charAt(0) === '-') throw new Error('用法: deploy <子域名> [目录] [--force]');
-                var force = flags.indexOf('force') !== -1;
-                var res = await deploySite(slug, dir, force);
-                return '部署成功' + (res.overwritten ? '（已覆盖旧站点）' : '') + ' → ' + res.url;
-            }
-            case 'download': {
-                var dp = Shell.resolve(pos[0]);
-                var node2 = await VFS.readFile(dp);
-                downloadBlob(new Blob([node2.binary ? b64ToU8(node2.content) : node2.content]), VFS.basename(dp));
-                return '已导出 ' + dp;
-            }
-            case 'wipe': {
-                await VFS.clear();
-                Shell.cwd = '/';
-                refreshTree();
-                return '沙箱已清空';
-            }
-            case 'clear': return '__CLEAR__';
-            default:
-                throw new Error('未知命令: ' + cmd + '（输入 help 查看可用命令）');
-        }
-    }
-    function pad(s, n) { s = String(s); while (s.length < n) s = ' ' + s; return s; }
-    function relLabel(p, dir, markDir) {
-        var name = p.slice(dir === '/' ? 1 : dir.length + 1);
-        return name;
-    }
-    function b64ToU8(b64) {
-        var bin = atob(b64), u8 = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-        return u8;
-    }
-    function toBase64(blob) {
-        return new Promise(function (res, rej) {
-            var fr = new FileReader();
-            fr.onload = function () { res(String(fr.result).split(',')[1] || ''); };
-            fr.onerror = function () { rej(fr.error); };
-            fr.readAsDataURL(blob);
-        });
-    }
-    var JSZIP_SOURCES = [
-        'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
-        'https://cdn.bootcdn.net/ajax/libs/jszip/3.10.1/jszip.min.js',
-        'https://cdn.staticfile.org/jszip/3.10.1/jszip.min.js'
-    ];
-    var jszipPromise = null;
-    function loadJSZip() {
-        if (window.JSZip) return Promise.resolve(window.JSZip);
-        if (jszipPromise) return jszipPromise;   
-        jszipPromise = (async function () {
-            var errs = [];
-            for (var i = 0; i < JSZIP_SOURCES.length; i++) {
-                try {
-                    await new Promise(function (res, rej) {
-                        var s = document.createElement('script');
-                        s.src = JSZIP_SOURCES[i];
-                        s.async = true;
-                        s.onload = res;
-                        s.onerror = function () { rej(new Error('加载失败')); };
-                        document.head.appendChild(s);
-                    });
-                    if (window.JSZip) return window.JSZip;
-                    errs.push(JSZIP_SOURCES[i] + ' 已加载但 JSZip 未定义');
-                } catch (e) {
-                    errs.push(JSZIP_SOURCES[i] + ' ' + (e && e.message ? e.message : e));
-                }
-            }
-            throw new Error('JSZip 加载失败（已尝试 ' + JSZIP_SOURCES.length + ' 个 CDN）：' + errs.join('；'));
-        })();
-        return jszipPromise;
-    }
-    async function packZip(dir, outPath) {
-        var target = VFS.norm((outPath && outPath.match(/\.zip$/i)) ? outPath : (outPath || 'site') + '.zip');
-        var files = (await VFS.exportFiles(dir)).filter(function (f) {
-            return f.path !== target && !f.generated;
-        });
-        if (!files.length) throw new Error('目录为空，没有可打包的文件');
-        var JSZip = await loadJSZip();
-        var zip = new JSZip();
-        files.forEach(function (f) {
-            var rel = f.path.replace(/^\//, '');
-            zip.file(rel, f.binary ? b64ToU8(f.content) : f.content);
-        });
-        var blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-        await VFS.writeFile(target, await toBase64(blob), true, { generated: true });
-        return { path: target, size: blob.size, count: files.length, blob: blob };
-    }
-    async function deleteSite(slug) {
-        var res = await apiFetch(apiBase() + '/api/delete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ slug: slug })
-        });
-        var data = {};
-        try { data = await res.json(); } catch (e) { }
-        return res.ok && data.success;
-    }
-    function siteUrl(slug, data) {
-        if (data && data.url) return data.url;
-        var type = (data && data.type) || 'html';
-        var prefix = SITE_PREFIX[type] || SITE_PREFIX.html;
-        return PUBLIC_BASE.replace(/\/$/, '') + prefix + slug;
-    }
-    async function deploySite(slug, dir, force) {
-        slug = String(slug || '').trim();
-        if (!slug) throw new Error('缺少子域名');
-        if (!SLUG_RE.test(slug)) {
-            throw new Error('子域名格式不合法：只支持 1-64 位字母、数字、- _ . ~，'
-                + '不能用中文或空格。当前值「' + slug + '」请换一个');
-        }
-        var raw = (await VFS.exportFiles(dir || '/')).filter(function (f) { return !f.generated; });
-        var v = validateForDeploy(raw);
-        if (v.errors.length) {
-            throw new Error('部署前校验未通过：\n- ' + v.errors.join('\n- '));
-        }
-        var files = v.files;
-        var body = { slug: slug };
-        var type = 'project';
-        if (files.length === 1 && !files[0].binary) {
-            var ext = extOf(files[0].path);
-            if (ext === 'html' || ext === 'htm') { body.html = files[0].content; type = 'html'; }
-            else if (ext === 'md' || ext === 'markdown') { body.md = files[0].content; type = 'md'; }
-        }
-        if (!body.html && !body.md) {
-            var info = await packZip(dir || '/', 'site.zip');
-            var b64 = await toBase64(info.blob);
-            if (b64.length > MAX_ZIP_B64) {
-                throw new Error('压缩包过大：base64 后 ' + Math.ceil(b64.length / 1024 / 1024 * 100) / 100
-                    + 'MB，超过 3MB 上限。请精简资源或减少文件');
-            }
-            body.type = 'project';
-            body.zip = b64;
-            type = 'project';
-        }
-        var res = await apiFetch(apiBase() + '/api/create', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        var data = {};
-        try { data = await res.json(); } catch (e) { data = {}; }
-        if (res.status === 409 && force) {
-            var deleted = await deleteSite(slug);
-            if (!deleted) throw new Error('站点名「' + slug + '」已被占用，且删除旧站点失败');
-            var res2 = await apiFetch(apiBase() + '/api/create', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
-            try { data = await res2.json(); } catch (e) { data = {}; }
-            if (!res2.ok || !data.success) {
-                throw new Error(data.error || ('覆盖部署失败（HTTP ' + res2.status + '）'));
-            }
-            return { slug: slug, url: siteUrl(slug, data), data: data, overwritten: true };
-        }
-        if (!res.ok || !data.success) {
-            var msg = data.error || ('部署失败（HTTP ' + res.status + '）');
-            if (res.status === 409) msg += '。可以换个名字，或用 force=true 覆盖（会先删除同名旧站点）';
-            throw new Error(msg);
-        }
-        return { slug: slug, url: siteUrl(slug, { url: data.url, type: data.type || type }), data: data };
-    }
+
+
+
+
+
     async function updateProjectFile(slug, relPath, content) {
         slug = String(slug || '').trim();
         relPath = String(relPath || '').trim().replace(/^\/+/, '');
@@ -834,54 +254,18 @@
         if (!res.ok || !data.success) throw new Error(data.error || ('更新失败（HTTP ' + res.status + '）'));
         return { slug: slug, path: relPath, url: PUBLIC_BASE.replace(/\/$/, '') + '/p/' + slug };
     }
-    function downloadBlob(blob, name) {
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = name || 'file';
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    }
+
     function fmtSize(n) {
         if (n < 1024) return n + ' B';
         if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
         return (n / 1024 / 1024).toFixed(2) + ' MB';
     }
     var SYSTEM_PROMPT = [
-        '你是 GooseHost Copilot，别名"小鹅C"，运行在沙箱环境中，帮用户创建、修改并发布静态网站。',
-        '沙箱是一个类 Unix 的虚拟文件系统（根为 /，全局单一工作区）。',
-        '规则：',
-        '1. 只通过工具操作文件，不要凭空声称已创建；每次写文件后简要说明改了什么。',
-        '2. 做站点时以 index.html 为入口，静态资源用相对路径，保证 zip 上传后可直接访问。',
-        '3. 需要一次性写多文件时，逐个调用 write_file，不要偷懒只给代码片段让用户自己拼。',
-        '4. 不确定目录结构时先 list_dir 或 tree。',
-        '5. 发布前确认子域名（slug）；用户没给就先问，不要擅自 deploy。部署成功后务必把完整访问链接告诉用户。',
-        '6. 多文件站点必须先用 zip_pack 或直接 deploy（内部会自动打包成 zip 再上传）。',
-        '7. 默认输出结构清晰的多文件（index.html + style.css + script.js）。',
-        '   若 deploy 报错提到不支持 zip / project / 多文件，就把 CSS 和 JS 全部内联进单个 index.html，',
-        '   改成单文件后重新 deploy —— 单文件走 html 通道，兼容性最好。',
+        '你是 GooseHost Copilot，别名"小鹅C"，是 GooseHost 面板里的智能助手。',
+        '你能直接查询和管理当前登录账号下已发布的站点，也能查平台信息、联网检索、生成图片。',
+        '所有操作都通过工具完成，不要凭空声称已经改好；工具返回后再把结果告诉用户。',
         '',
-        '【后端硬性限制 · 违反会被直接拒绝，务必遵守】',
-        'A. 文件类型白名单：只允许代码和文本文件，外加 .svg。',
-        '   **严禁生成 png / jpg / jpeg / gif / webp / ico 等位图，严禁 ttf / woff / woff2 / otf 字体文件**。',
-        '   需要图片就用内联 SVG 或 .svg 文件；需要图标用 SVG symbol 或 emoji；',
-        '   需要字体就用系统字体栈（如 -apple-system, "PingFang SC", sans-serif）或外部 CDN 链接。',
-        'B. 体积：单文件 ≤ 200KB，所有文件合计 ≤ 2MB，最多 50 个文件。',
-        '   压缩包内必须有 index.html（或 index.md）作为入口，否则部署失败。',
-        'C. 子域名 slug：1-64 位，只能用字母、数字、- _ . ~，**不能用中文和空格**。',
-        '   用户给了中文站点名，你要自己翻译成合适的英文 slug（比如「我的博客」→ my-blog）。',
-        'D. 站点名被占用（报错含「已被占用」）：先问用户换名字还是覆盖；',
-        '   用户同意覆盖就传 force=true（会先删除同名旧站点再发布，旧内容不可恢复，必须先征询用户）。',
-        'E. 访问地址格式：单文件 HTML 是 https://page.goose.cc.cd/s/<slug>，',
-        '   Markdown 是 /md/<slug>，多文件是 /p/<slug>。部署成功后把完整链接给用户。',
-        'F. 改已发布的多文件站点中的单个文件，优先用 update_project_file，不必重新打包整个站点。',
-        '',
-        '9. 工具返回以 ERROR: 开头表示执行失败，读清错误原因再重试或换方案，不要假装成功。',
-        '   尤其遇到「部署前校验未通过」，按提示逐个修掉问题文件再重试。',
-        '10. 回复用简体中文，简洁克制，不堆砌解释。',
-        '',
-        '【账号控制面板能力 · 你可以直接操作这个账号下已存在的站点】',
-        '除了在沙箱里造新站，你还能像用户本人一样管理账号里已发布的所有站点：',
+        '【账号站点管理 · 你可以像用户本人一样操作已发布的站点】',
         '- list_my_sites：列出账号下全部站点（类型、访问量、更新时间）。',
         '  用户说「我的那个站」「把 xxx 删了」时，先调它核对 slug，不要凭记忆猜。',
         '- get_site_content / update_site_content：读写 html、md 站点的线上内容（改前可先读回原文，避免误覆盖）。',
@@ -894,6 +278,16 @@
         '  用户提出时直接说明并引导他去面板手动操作，不要尝试用工具或编造接口去实现。',
         '- 只操作用户明确指定的站点，绝不批量删除、绝不猜测 slug。',
         '- 删除类工具如果用户点了「取消」，如实告诉用户已取消，不要重试或换路径偷偷删除。',
+        '- 你没有创建全新站点的工具；用户要建新站时，引导他去面板的「部署」页粘贴代码或上传文件。',
+        '',
+        '【更新文件的限制】',
+        '- 只允许代码和文本文件外加 .svg；严禁 png/jpg/webp/ico 等位图与字体文件。',
+        '- 单个文件内容上限 200KB。访问地址：html → https://page.goose.cc.cd/s/<slug>，',
+        '  md → /md/<slug>，project → /p/<slug>。',
+        '',
+        '9. 工具返回以 ERROR: 开头表示执行失败，读清错误原因再重试或换方案，不要假装成功。',
+        '10. 回复用简体中文，简洁克制，不堆砌解释。',
+        '',
 		'【关于GooseHost】',
 		'- GooseHost由Minecraft_goose开发',
 		'GooseHost 是一个由 Minecraft_goose 开发、GooseHost 组织（github.com/GooseHost）旗下的开源免费静态网站托管平台。项目于 2026 年 6 月 23 日首发，7 月 22 日开源至 GitHub，采用 Apache-2.0 许可证。',
@@ -907,7 +301,7 @@
 		'| ------------- | ---------------------------------- |',
 		'| **前端**        | 纯 HTML/CSS/JS，部署在 Cloudflare Pages |',
 		'| **后端 API**    | Cloudflare Workers（Serverless）     |',
-		'| **用户认证 & 存储** | Supabase（1GB 总空间）                  |',
+		'| 用户认证 & 存储 | Supabase（1GB 总空间）                  |',
 		'| **CDN 加速**    | Cloudflare 全球网络                    |',
 		'| **字体**        | 钉钉进步体（DingTalk JinBuTi）            |',
 		'项目结构分为 front/（前端页面）和 api/（Worker 后端），后端包含完整的 auth、sites、admin、jobs 等模块。',
@@ -1043,7 +437,7 @@
         return [
             '',
             '【工具调用方式 · 本引擎不支持原生 function calling，必须按以下文本协议调用】',
-            '需要操作文件 / 站点时，严格输出如下块（可连续多个，每次回复只输出你确定要执行的）：',
+            '需要查询或操作已发布站点时，严格输出如下块（可连续多个，每次回复只输出你确定要执行的）：',
             '<tool_call>',
             '<function=工具名>',
             '{"参数名":"值"}',
@@ -1063,112 +457,6 @@
     }
 
     var TOOLS = [
-        {
-            type: 'function',
-            function: {
-                name: 'write_file',
-                description: '写入文件（覆盖式，自动创建父目录）。path 用绝对路径，如 /index.html',
-                parameters: {
-                    type: 'object',
-                    properties: {
-                        path: { type: 'string', description: '绝对路径，如 /index.html' },
-                        content: { type: 'string', description: '文件完整内容' }
-                    },
-                    required: ['path', 'content']
-                }
-            }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'read_file',
-                description: '读取文件内容',
-                parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] }
-            }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'list_dir',
-                description: '列出目录下的直接子项',
-                parameters: { type: 'object', properties: { path: { type: 'string', description: '默认 /' } }, required: [] }
-            }
-        },
-        {
-            type: 'function',
-            function: { name: 'make_dir', description: '创建目录', parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'remove_path',
-                description: '删除文件或目录',
-                parameters: {
-                    type: 'object',
-                    properties: { path: { type: 'string' }, recursive: { type: 'boolean', description: '删除非空目录需为 true' } },
-                    required: ['path']
-                }
-            }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'move_path',
-                description: '移动或重命名',
-                parameters: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'] }
-            }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'grep_search',
-                description: '在沙箱中按正则搜索文件内容，返回 path:行号:内容',
-                parameters: {
-                    type: 'object',
-                    properties: { pattern: { type: 'string' }, path: { type: 'string', description: '目录或文件，默认 /' }, ignore_case: { type: 'boolean' } },
-                    required: ['pattern']
-                }
-            }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'run_bash',
-                description: '在沙箱终端执行命令。支持 ls/cd/pwd/cat/echo/mkdir/touch/rm/mv/cp/grep/tree/head/tail/wc/zip/deploy/download/wipe，并支持 | 管道与 > >> 重定向',
-                parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] }
-            }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'zip_pack',
-                description: '把沙箱中某个目录打成 zip 压缩包，存回沙箱并返回大小，用于多文件站点发布',
-                parameters: {
-                    type: 'object',
-                    properties: { dir: { type: 'string', description: '要打包的目录，默认 /' }, out: { type: 'string', description: '输出 zip 路径，默认 /site.zip' } },
-                    required: []
-                }
-            }
-        },
-        {
-            type: 'function',
-            function: {
-                name: 'deploy_site',
-                description: '把沙箱内容发布为 GooseHost 站点。单文件走 html/md 通道，多文件自动打包为 zip 后上传',
-                parameters: {
-                    type: 'object',
-                    properties: {
-                        slug: { type: 'string', description: '子域名，如 my-site。只用字母数字 - _ . ~，不能中文' },
-                        dir: { type: 'string', description: '要发布的目录，默认 /' },
-                        force: {
-                            type: 'boolean',
-                            description: '站点名已被占用时先删除旧站点再发布。会永久删除旧内容，必须先得到用户明确同意'
-                        }
-                    },
-                    required: ['slug']
-                }
-            }
-        },
         {
             type: 'function',
             function: {
@@ -1365,45 +653,6 @@
     async function execTool(name, args) {
         try {
             switch (name) {
-                case 'write_file': {
-                    var p = await VFS.writeFile(args.path, args.content);
-                    refreshTree();
-                    return ok('已写入 ' + p + '（' + String(args.content || '').length + ' 字符）');
-                }
-                case 'read_file': {
-                    var f = await VFS.readFile(args.path);
-                    return clip(f.binary ? '[二进制文件]' : f.content);
-                }
-                case 'list_dir': {
-                    var items = await VFS.list(VFS.norm(args.path || '/'));
-                    return ok(items.length ? items.map(function (n) { return (n.type === 'dir' ? '📁 ' : '📄 ') + n.path; }).join('\n') : '（空目录）');
-                }
-                case 'make_dir': return ok('已创建 ' + await VFS.mkdir(args.path));
-                case 'remove_path': {
-                    var n = await VFS.remove(args.path, !!args.recursive);
-                    refreshTree();
-                    return ok('已删除 ' + n + ' 个节点');
-                }
-                case 'move_path': {
-                    var t = await VFS.move(args.from, args.to);
-                    refreshTree();
-                    return ok('已移动到 ' + t);
-                }
-                case 'grep_search': {
-                    var r = await VFS.grep(args.pattern, VFS.norm(args.path || '/'), !!args.ignore_case);
-                    return clip(r.hits.length ? r.hits.join('\n') : '无匹配');
-                }
-                case 'run_bash': return clip(await Shell.run(args.command));
-                case 'zip_pack': {
-                    var info = await packZip(VFS.norm(args.dir || '/'), args.out || '/site.zip');
-                    refreshTree();
-                    return ok('已打包 ' + info.count + ' 个文件 → ' + info.path + '（' + fmtSize(info.size) + '）');
-                }
-                case 'deploy_site': {
-                    var res = await deploySite(args.slug, VFS.norm(args.dir || '/'), !!args.force);
-                    return ok('部署成功' + (res.overwritten ? '（已覆盖旧站点）' : '') + '：' + res.url
-                        + '\n类型：' + ((res.data && res.data.type) || 'html'));
-                }
                 case 'update_project_file': {
                     var r2 = await updateProjectFile(args.slug, args.path, args.content);
                     return ok('已更新 ' + r2.path + ' → ' + r2.url);
@@ -1857,9 +1106,6 @@
         }
         syncWelcome();
     }
-    function looksLikeBuildRequest(text) {
-        return /做|写|建|生成|创建|加一个|帮我弄|页面|网站|站点|html|deploy|发布/i.test(text);
-    }
     function createSseParser() {
         var decoder = new TextDecoder('utf-8');
         var buf = '';
@@ -2158,13 +1404,6 @@
                 }
                 history.push({ role: 'assistant', content: msg.content || '' });
                 endStreamMsg(streamEl, msg.content || '（无输出）');
-                if (toolCalls === 0 && looksLikeBuildRequest(text)) {
-                    // Agnes 走的是文本工具协议，没有原生 FC，这条提示对它不适用，
-                    // 换成可操作的引导，而不是甩一句「不支持」。
-                    pushMsg('system', isAgnes()
-                        ? '没有执行任何工具：请更明确地说出要做的事，或切换到「GooseHost Copilot」（原生工具调用，建站更稳）。'
-                        : '未调用文件工具：模型「' + (currentModel || '当前') + '」不支持 function calling');
-                }
                 return;
             }
         } catch (e) {
@@ -2179,7 +1418,6 @@
         } finally {
             busy = false;
             setBusy(false);
-            refreshTree();
             ChatStore.save(history);
         }
     }
@@ -2200,7 +1438,7 @@
         }
         pageRoot = page;
 
-        // 1) 生成聊天区 + 右侧栏骨架（含 #copRightPanel .cop-right-panel-body）
+        // 1) 生成聊天区骨架（纯对话界面，不再有文件栏 / 终端）
         page.innerHTML = [
             '<div class="cop-root">',
             '  <main class="cop-main">',
@@ -2211,8 +1449,7 @@
             '        <span id="copModelName">闲着呢</span>',
             '      </span>',
             '      <div class="cop-chat-header-actions">',
-            '        <button class="cop-header-icon-btn" id="copClearChat" title="清空对话（沙箱文件保留）"><i class="fas fa-eraser"></i></button>',
-            '        <button class="cop-header-icon-btn" id="copRightBtn" title="折叠文件栏"><i class="fas fa-folder-tree"></i></button>',
+            '        <button class="cop-header-icon-btn" id="copClearChat" title="清空对话"><i class="fas fa-eraser"></i></button>',
             '      </div>',
             '    </header>',
             '    <div class="cop-chat-center">',
@@ -2224,7 +1461,7 @@
             '        </div>',
             '      </div>',
             '      <div class="cop-input-wrap">',
-            '        <textarea class="cop-textarea" id="copInput" rows="1" placeholder="描述你想要的页面，Enter 发送"></textarea>',
+            '        <textarea class="cop-textarea" id="copInput" rows="1" placeholder="问我站点或平台数据，Enter 发送"></textarea>',
             '        <div class="cop-input-tools">',
             '          <div class="cop-tool-left" id="copQuick"></div>',
             '          <div class="cop-tool-right">',
@@ -2235,34 +1472,6 @@
             '      </div>',
             '    </div>',
             '  </main>',
-            '  <div class="cop-overlay" id="copOverlay"></div>',
-            '  <aside class="cop-right-panel" id="copRightPanel">',
-            '    <div class="cop-right-panel-tabs">',
-            '      <button class="cop-right-tab active" data-tab="files"><i class="fas fa-folder"></i> 文件</button>',
-            '      <button class="cop-right-tab" data-tab="term"><i class="fas fa-terminal"></i> 终端</button>',
-            '      <span class="cop-right-panel-count" id="copFileCount"></span>',
-            '      <button class="cop-drawer-close" id="copDrawerClose" title="关闭"><i class="fas fa-xmark"></i></button>',
-            '    </div>',
-            '    <div class="cop-right-panel-body">',
-            '      <div class="cop-pane active" data-pane="files">',
-            '        <div class="cop-file-list" id="copTree"><div class="cop-empty">沙箱为空</div></div>',
-            '        <div class="cop-pane-foot">',
-            '          <button class="cop-mini-btn" id="copTreeRefresh" title="刷新"><i class="fas fa-sync"></i></button>',
-            '          <button class="cop-mini-btn danger" id="copWipe" title="清空沙箱所有文件"><i class="fas fa-trash"></i> 清空沙箱</button>',
-            '        </div>',
-            '      </div>',
-            '      <div class="cop-pane" data-pane="term">',
-            '        <div class="cop-term" id="copTerm"></div>',
-            '        <div class="cop-term-line">',
-            '          <span class="cop-prompt" id="copPrompt">~</span>',
-            '          <input id="copTermInput" placeholder="help 查看命令" autocomplete="off">',
-            '        </div>',
-            '        <div class="cop-pane-foot">',
-            '          <button class="cop-mini-btn" id="copClearTerm" title="清屏"><i class="fas fa-broom"></i> 清屏</button>',
-            '        </div>',
-            '      </div>',
-            '    </div>',
-            '  </aside>',
             '</div>'
         ].join('');
 
@@ -2270,8 +1479,6 @@
         mounted = true;
         trackMsgScroll();
         watchPageVisibility();
-        refreshTree();
-        termPrint('GooseHost Copilot 沙箱已就绪，输入 help 查看命令。');
     }
     function bindUI(pageEl) {
         var input = document.getElementById('copInput');
@@ -2310,17 +1517,7 @@
                 };
             });
         }
-        if (pageEl) Array.prototype.forEach.call(pageEl.querySelectorAll('.cop-right-tab'), function (tab) {
-            tab.onclick = function () {
-                var name = tab.getAttribute('data-tab');
-                Array.prototype.forEach.call(pageEl.querySelectorAll('.cop-right-tab'), function (t) {
-                    t.classList.toggle('active', t === tab);
-                });
-                Array.prototype.forEach.call(pageEl.querySelectorAll('.cop-pane'), function (p) {
-                    p.classList.toggle('active', p.getAttribute('data-pane') === name);
-                });
-            };
-        });
+
         mountModelPicker();
         syncPlaceholder();
 
@@ -2347,75 +1544,7 @@
             endAiTurn();
             syncWelcome();
         };
-        var termInput = document.getElementById('copTermInput');
-        termInput.addEventListener('keydown', async function (e) {
-            if (e.key !== 'Enter') return;
-            var line = termInput.value;
-            termInput.value = '';
-            if (!line.trim()) return;
-            termPrint('<span class="cop-cmd">$ ' + esc(line) + '</span>', true);
-            try {
-                var out = await Shell.run(line);
-                if (out === '__CLEAR__') document.getElementById('copTerm').innerHTML = '';
-                else if (out) termPrint(out);
-            } catch (err) {
-                termPrint('<span class="cop-err">' + esc(err.message || String(err)) + '</span>', true);
-            }
-            updatePrompt();
-            refreshTree();
-        });
-        document.getElementById('copClearTerm').onclick = function () { document.getElementById('copTerm').innerHTML = ''; };
-        document.getElementById('copTreeRefresh').onclick = refreshTree;
-        var NARROW_Q = '(max-width: 768px)';
-        function isNarrow() {
-            return !!(window.matchMedia && window.matchMedia(NARROW_Q).matches);
-        }
-        var rightBtn = document.getElementById('copRightBtn');
-        var drawerClose = document.getElementById('copDrawerClose');
-        function syncDrawerBtn() {
-            if (rightBtn) rightBtn.classList.toggle('active', isDrawerOpen());
-        }
-        function isDrawerOpen() {
-            var rp = document.getElementById('copRightPanel');
-            return !!(rp && rp.classList.contains('open'));
-        }
-        function setDrawer(open) {
-            var rp = document.getElementById('copRightPanel');
-            var ov = document.getElementById('copOverlay');
-            if (rp) rp.classList.toggle('open', open);
-            if (ov) ov.classList.toggle('show', open);
-            syncDrawerBtn();
-        }
-        if (rightBtn) rightBtn.onclick = function () {
-            var rp = document.getElementById('copRightPanel');
-            if (!rp) return;
-            if (isNarrow()) {
-                setDrawer(!rp.classList.contains('open'));
-            } else {
-                rp.classList.remove('open');
-                var ov = document.getElementById('copOverlay');
-                if (ov) ov.classList.remove('show');
-                rp.classList.toggle('collapsed');
-                rightBtn.classList.toggle('active', rp.classList.contains('collapsed'));
-            }
-        };
-        if (drawerClose) drawerClose.onclick = function () { setDrawer(false); };
-        var overlay = document.getElementById('copOverlay');
-        if (overlay) overlay.onclick = function () { setDrawer(false); };
-        if (window.addEventListener) {
-            window.addEventListener('resize', function () {
-                if (!isNarrow() && isDrawerOpen()) setDrawer(false);
-            });
-        }
         setModelLabel('');
-        document.getElementById('copWipe').onclick = async function () {
-            if (!window.confirm('清空整个沙箱工作区？此操作不可撤销。')) return;
-            await VFS.clear();
-            Shell.cwd = '/';
-            updatePrompt();
-            refreshTree();
-            termPrint('沙箱已清空');
-        };
     }
     function syncSendBtn() {
         var input = document.getElementById('copInput');
@@ -2492,16 +1621,8 @@
         args = args || {};
         var sizeOf = function (s) { return typeof s === 'string' && s.length ? ' · ' + fmtSize(s.length) : ''; };
         switch (name) {
-            case 'write_file':
-                return '写入 ' + (args.path || '') + sizeOf(args.content);
             case 'update_project_file':
                 return '更新线上文件 ' + (args.slug || '') + '/' + (args.path || '') + sizeOf(args.content);
-            case 'deploy_site':
-                return '发布 → ' + (args.slug || '') + (args.force ? '（覆盖）' : '');
-            case 'zip_pack':
-                return '打包 ' + (args.dir || '/');
-            case 'run_bash':
-                return '$ ' + (args.command || '');
             case 'list_my_sites':
                 return '读取账号站点列表';
             case 'get_site_content':
@@ -2524,6 +1645,10 @@
                 return '读取平台公告';
             case 'get_platform_stats':
                 return '读取全站统计';
+            case 'web_search':
+                return '联网检索 ' + (args.query || '');
+            case 'generate_image':
+                return '生成图片 · ' + String(args.prompt || '').slice(0, 30);
             default:
                 return name;
         }
@@ -2719,154 +1844,6 @@
         });
         return html;
     }
-    function termPrint(text, raw) {
-        var t = document.getElementById('copTerm');
-        if (!t) return;
-        var line = document.createElement('div');
-        line.className = 'cop-term-row';
-        if (raw) {
-            line.textContent = text;
-        } else {
-            line.textContent = text;
-        }
-        t.appendChild(line);
-        t.scrollTop = t.scrollHeight;
-    }
-    function updatePrompt() {
-        var el = document.getElementById('copPrompt');
-        if (el) el.textContent = (Shell.cwd === '/' ? '~' : Shell.cwd) + ' $';
-    }
-    function contentSize(it) {
-        var c = it && it.content;
-        if (c == null) return 0;
-        if (typeof c === 'string') return c.length;
-        if (c.byteLength !== undefined) return c.byteLength;
-        if (c.length !== undefined) return c.length;
-        return 0;
-    }
-    function buildFileTree(items) {
-        var root = { name: '/', path: '/', type: 'dir', children: [] };
-        function findOrCreateDir(parent, name) {
-            for (var i = 0; i < parent.children.length; i++) {
-                var c = parent.children[i];
-                if (c.type === 'dir' && c.name === name) return c;
-            }
-            var d = {
-                name: name,
-                path: (parent.path === '/' ? '' : parent.path) + '/' + name,
-                type: 'dir',
-                children: []
-            };
-            parent.children.push(d);
-            return d;
-        }
-        for (var i = 0; i < items.length; i++) {
-            var it = items[i];
-            var p = it && it.path;
-            if (!p || p === '/') continue;
-            var segs = String(p).replace(/^\/+/, '').split('/').filter(Boolean);
-            if (!segs.length) continue;
-            var cur = root;
-            for (var s = 0; s < segs.length; s++) {
-                var isLeaf = (s === segs.length - 1);
-                if (isLeaf && it.type === 'file') {
-                    cur.children.push({
-                        name: segs[s],
-                        path: (cur.path === '/' ? '' : cur.path) + '/' + segs[s],
-                        type: 'file',
-                        size: contentSize(it),
-                        children: null
-                    });
-                } else {
-                    cur = findOrCreateDir(cur, segs[s]);
-                }
-            }
-        }
-        function sortRec(n) {
-            if (!n.children) return;
-            n.children.sort(function (a, b) {
-                if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
-                return String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
-            });
-            for (var k = 0; k < n.children.length; k++) sortRec(n.children[k]);
-        }
-        sortRec(root);
-        return root;
-    }
-    var expandedDirs = Object.create(null);
-    function renderTreeHTML(node, depth) {
-        var out = '';
-        if (!node || !node.children) return out;
-        for (var i = 0; i < node.children.length; i++) {
-            var n = node.children[i];
-            var pad = 14 + depth * 14;
-            var style = ' style="padding-left:' + pad + 'px"';
-            if (n.type === 'dir') {
-                var open = expandedDirs[n.path] !== false;   
-                out += '<div class="cop-file-item is-dir" data-path="' + esc(n.path) + '"' + style + '>' +
-                    '<i class="fas fa-chevron-right cop-caret' + (open ? ' open' : '') + '"></i>' +
-                    '<i class="fas fa-folder' + (open ? '-open' : '') + '"></i>' +
-                    '<span class="file-name">' + esc(n.name) + '</span>' +
-                    '<span class="file-size">' + countFiles(n) + '</span>' +
-                    '</div>';
-                if (open) out += renderTreeHTML(n, depth + 1);
-            } else {
-                out += '<div class="cop-file-item" data-path="' + esc(n.path) + '" title="点击查看内容"' + style + '>' +
-                    '<i class="fas fa-chevron-right cop-caret" style="visibility:hidden"></i>' +
-                    '<i class="fas fa-file-code"></i>' +
-                    '<span class="file-name">' + esc(n.name) + '</span>' +
-                    '<span class="file-size">' + fmtSize(n.size || 0) + '</span>' +
-                    '</div>';
-            }
-        }
-        return out;
-    }
-    function countFiles(node) {
-        if (!node) return 0;
-        if (node.type === 'file') return 1;
-        if (!node.children) return 0;
-        var c = 0;
-        for (var i = 0; i < node.children.length; i++) c += countFiles(node.children[i]);
-        return c;
-    }
-    async function refreshTree() {
-        var box = document.getElementById('copTree');
-        if (!box) return;
-        var nodes = [];
-        try {
-            nodes = await VFS.all();
-        } catch (e) {
-            box.innerHTML = '<div class="cop-empty">沙箱不可用（存储被禁用？）</div>';
-            return;
-        }
-        var items = nodes.filter(function (n) { return n && n.path && n.path !== '/'; });
-        var fileCount = items.filter(function (n) { return n.type === 'file'; }).length;
-        var countEl = document.getElementById('copFileCount');
-        if (countEl) countEl.textContent = fileCount ? (fileCount + ' 个文件') : '';
-        if (!items.length) { box.innerHTML = '<div class="cop-empty">沙箱为空</div>'; return; }
-        var tree = buildFileTree(items);
-        box.innerHTML = renderTreeHTML(tree, 0);
-        Array.prototype.forEach.call(box.querySelectorAll('.cop-file-item'), function (el) {
-            el.onclick = async function () {
-                var p = el.getAttribute('data-path');
-                if (el.classList.contains('is-dir')) {
-                    expandedDirs[p] = expandedDirs[p] === false;
-                    refreshTree();
-                } else {
-                    try {
-                        var f = await VFS.readFile(p);
-                        termPrint('<span class="cop-cmd">cat ' + esc(f.path) + '</span>', true);
-                        termPrint(f.binary ? '[二进制文件]' : f.content);
-                    } catch (err) {
-                        termPrint('<span class="cop-err">' + esc(err.message || String(err)) + '</span>', true);
-                    }
-                    var termTab = pageRoot && pageRoot.querySelector('.cop-right-tab[data-tab="term"]');
-                    if (termTab) termTab.click();
-                }
-            };
-        });
-        updatePrompt();
-    }
     function syncFullscreen() {
         var content = document.querySelector('.content');
         if (!content || !pageRoot) return;
@@ -2899,28 +1876,18 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
     window.GooseCopilot = {
-        VFS: VFS,
-        Shell: Shell,
         execTool: execTool,
-        deploySite: deploySite,
         updateProjectFile: updateProjectFile,
-        deleteSite: deleteSite,
-        packZip: packZip,
-        refreshTree: refreshTree,
-        validateForDeploy: validateForDeploy,
-        siteUrl: siteUrl,
-        SLUG_RE: SLUG_RE,
-        SITE_PREFIX: SITE_PREFIX,
+        PUBLIC_BASE: PUBLIC_BASE,
         ALLOWED_EXTS: ALLOWED_EXTS,
-        LIMITS: { MAX_FILES, MAX_FILE_SIZE, MAX_TOTAL, MAX_ZIP_B64 },
+        LIMITS: { MAX_FILE_SIZE },
         createSseParser: createSseParser,
         createToolAccumulator: createToolAccumulator,
         renderPartial: renderPartial,
         callAIStream: callAIStream,
         ChatStore: ChatStore,
         renderHistory: renderHistory,
-        buildFileTree: buildFileTree,
-        countFiles: countFiles,
         syncFullscreen: syncFullscreen
     };
+
 })();
