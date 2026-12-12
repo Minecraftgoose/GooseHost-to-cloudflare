@@ -236,7 +236,7 @@
         /** 把当前佩戴款套到「我的」头像、编辑资料预览与佩戴选择器上 */
         function renderEquippedFrame() {
             const f = frameById(frameEquipped);
-            const ratio = f ? f.inner_ratio : 0.88;
+            const ratio = f ? f.inner_ratio : 1;
             const me = document.getElementById('meAvatar');
             if (me) me.style.setProperty('--frame-inner', ratio);
             applyFrameOverlay(document.getElementById('meFrameOverlay'), f, true);
@@ -926,7 +926,7 @@
             ov.hidden = true;
             box.appendChild(ov);
             const f = frameById(frameEquipped);
-            box.style.setProperty('--frame-inner', f ? f.inner_ratio : 0.88);
+            box.style.setProperty('--frame-inner', f ? f.inner_ratio : 1);
             applyFrameOverlay(ov, f, true);
         }
 

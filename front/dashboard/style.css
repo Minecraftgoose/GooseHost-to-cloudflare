@@ -2196,22 +2196,24 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
-            background: linear-gradient(135deg, rgba(2, 255, 142, 0.9), rgba(2, 255, 142, 0.45));
-            border: 3px solid #0f1a14;
-            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+            overflow: visible;
+            --frame-inner: 1;
             color: #001a0d;
             font-size: 2.2rem;
             font-weight: 700;
         }
-        .gh-me-avatar { --frame-inner: .88; }
         .gh-me-avatar-img {
             width: calc(100% * var(--frame-inner)); height: calc(100% * var(--frame-inner));
             border-radius: 50%; object-fit: cover;
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
         }
+        /* 绿底只给「没设头像」的首字占位，不再铺在整个容器上，
+           否则戴了头像框时它会从透明内圈透出来，多出一圈绿。 */
         .gh-me-avatar > #meAvatarFallback {
             width: calc(100% * var(--frame-inner)); height: calc(100% * var(--frame-inner));
             border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, rgba(2, 255, 142, 0.9), rgba(2, 255, 142, 0.45));
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
         }
         .gh-me-frame {
             position: absolute; inset: 0; width: 100%; height: 100%;
@@ -2299,7 +2301,6 @@
         .gh-action-title { font-size: 0.92rem; font-weight: 600; color: var(--gh-fg, #eafff5); }
         .gh-action-desc { margin-top: 0.25rem; font-size: 0.8rem; color: var(--gh-fg-3, rgba(255,255,255,0.45)); }
 
-        html[data-theme="light"] .gh-me-avatar { border-color: #fff; }
         html[data-theme="light"] .gh-input { background: rgba(0,0,0,0.04); }
         html[data-theme="light"] .gh-me-link:hover, html[data-theme="light"] .gh-me-link:focus-visible { background: rgba(0,122,66,0.07); color: #007a42; }
 
