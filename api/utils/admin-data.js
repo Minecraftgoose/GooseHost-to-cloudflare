@@ -270,6 +270,44 @@ export async function getUserBriefs(supabase, ids) {
   return map;
 }
 
+/**
+ * 批量把 UID 解析成人（邮箱 / 名字）。
+ * briefs RPC 只服务展示，缺失或抖动时退化为「只显示 UID」，不阻断主数据。
+ */
+export async function safeUserBriefs(supabase, ids) {
+  try { return await getUserBriefs(supabase, ids); }
+  catch (e) {
+    console.error('[admin-data] user briefs unavailable:', e.message);
+    return new Map();
+  }
+}
+
+function briefFields(briefs, uid) {
+  const b = briefs.get(String(uid));
+  return { user_email: b?.email || '', user_name: b?.name || '' };
+}
+
+export function withUserBriefs(rows, briefs) {
+  return (rows || []).map(r => ({ ...r, ...briefFields(briefs, r.user_id) }));
+}
+
+export function searchableUserText(row) {
+  return [row.user_id, row.user_email, row.user_name, row.site_name,
+          row.reason, row.sku, row.frame_name, row.frame_id,
+          typeof row.detail === 'object' ? JSON.stringify(row.detail || {}) : row.detail]
+    .filter(Boolean).join(' ').toLowerCase();
+}
+
+/** 内存过滤后的分页结构，与 SQL 路径返回形状一致 */
+export function memoryPagination(rows, page, limit, truncated) {
+  const total = rows.length;
+  return {
+    rows: rows.slice((page - 1) * limit, page * limit),
+    pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    truncated: !!truncated,
+  };
+}
+
 /** 单用户站点：精确按 owner_id 查（带上限，避免极端账号拖垮请求） */
 export async function fetchOwnerSites(supabase, uid) {
   const { data, error } = await supabase

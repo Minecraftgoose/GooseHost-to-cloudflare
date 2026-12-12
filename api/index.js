@@ -83,7 +83,7 @@ import {
 } from './coins.js';
 import {
   handleFramesPublic, handleFramesMine, handleFramePurchase, handleFrameEquip,
-  handleAdminFrames, handleAdminFrameSave, handleAdminFrameDelete
+  handleAdminFrames, handleAdminFrameOwners, handleAdminFrameSave, handleAdminFrameDelete
 } from './frames.js';
 
 function makeHandler(inner) {
@@ -394,6 +394,10 @@ export default {
     // 头像框款式管理：改价 / 上下架 / 增删都在这里，不用再跑 SQL
     if (url.pathname === '/api/admin/frames' && method === 'GET') {
       return await handleAdminFrames(request, env, corsHeaders);
+    }
+    // 头像框拥有明细：谁买了哪款、实付、佩戴中
+    if (url.pathname === '/api/admin/frames/owners' && method === 'GET') {
+      return await handleAdminFrameOwners(request, env, corsHeaders);
     }
     if (url.pathname === '/api/admin/frames' && method === 'POST') {
       return await handleAdminFrameSave(request, env, corsHeaders);

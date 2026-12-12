@@ -27,9 +27,28 @@ export async function adminUserDetailCore(supabase, env, uid) {
   const user = publicUser(raw);
   if (!user?.uid) throw new Error('用户不存在');
 
-  const rows = await fetchOwnerSites(supabase, uid);
-  const { data: coinAcc } = await supabase
-    .from('gh_coin_account').select('balance').eq('user_id', uid).maybeSingle();
+  const [rows, coinRes, ledgerRes, ownedRes, framesRes, profileRes] = await Promise.all([
+    fetchOwnerSites(supabase, uid),
+    supabase.from('gh_coin_account').select('balance, streak, last_checkin, updated_at').eq('user_id', uid).maybeSingle(),
+    supabase.from('gh_coin_ledger')
+      .select('id, sku, delta, reason, ref_date, site_name, detail, balance_after, created_at')
+      .eq('user_id', uid).order('created_at', { ascending: false }).limit(30),
+    supabase.from('gh_user_frame').select('frame_id, owned_at').eq('user_id', uid).order('owned_at', { ascending: false }),
+    supabase.from('gh_avatar_frame').select('id, name, price, thumb_url, enabled'),
+    supabase.from('gh_play_profile').select('frame_id').eq('id', uid).maybeSingle(),
+  ]);
+  const coinAcc = coinRes.data;
+  const frameMap = new Map((framesRes.data || []).map(f => [f.id, f]));
+  const equippedFrame = profileRes.data?.frame_id || null;
+  const frames = (ownedRes.data || []).map(o => {
+    const f = frameMap.get(o.frame_id) || {};
+    return {
+      frame_id: o.frame_id, name: f.name || o.frame_id,
+      thumb_url: f.thumb_url || '', price: f.price ?? null,
+      enabled: f.enabled !== false, owned_at: o.owned_at,
+      equipped: equippedFrame === o.frame_id,
+    };
+  });
   const owners = new Map([[uid, user]]);
   const sites = rows.map(r => siteView(r, owners, env));
 
@@ -47,6 +66,10 @@ export async function adminUserDetailCore(supabase, env, uid) {
     user,
     sites,
     coinBalance: coinAcc?.balance ?? 0,
+    coinAccount: coinAcc || null,
+    coinLedger: ledgerRes.data || [],
+    frames,
+    equippedFrame,
     summary: { siteCount: sites.length, byType, totalVisits, lastCreatedAt },
   };
 }

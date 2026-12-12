@@ -8,6 +8,7 @@ import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
 import { ensureProfile } from './play/util.js';
 import { callCoinRpc } from './coins.js';
+import { safeUserBriefs, withUserBriefs, searchableUserText, memoryPagination } from './utils/admin-data.js';
 
 const FRAME_FIELDS = 'id, name, description, tag, price, image_url, thumb_url, inner_ratio, enabled, sort, created_at, updated_at';
 
@@ -184,6 +185,76 @@ export async function handleAdminFrames(request, env, corsHeaders) {
     return jsonResp({
       frames: (data || []).map(f => ({ ...publicFrame(f), sold: counts[f.id] || 0,
         created_at: f.created_at, updated_at: f.updated_at })),
+    }, 200, corsHeaders);
+  } catch (e) {
+    return jsonResp({ error: e.message }, 500, corsHeaders);
+  }
+}
+
+// GET /api/admin/frames/owners — 后台：谁买了哪款、实付多少、是否佩戴中
+export async function handleAdminFrameOwners(request, env, corsHeaders) {
+  const role = await getAdminRole(request, env);
+  if (!role) return jsonResp({ error: 'Forbidden' }, 403, corsHeaders);
+  try {
+    const supabase = makeSupabase(env);
+    const sp = new URL(request.url).searchParams;
+    const q = String(sp.get('q') || '').trim().toLowerCase().slice(0, 100);
+    const frameId = String(sp.get('frame_id') || '').trim().toLowerCase().slice(0, 32);
+    const page = Math.max(1, Number.parseInt(sp.get('page'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(sp.get('limit'), 10) || 25));
+
+    let oq = supabase.from('gh_user_frame')
+      .select('user_id, frame_id, owned_at')
+      .order('owned_at', { ascending: false }).limit(1000);
+    if (frameId) oq = oq.eq('frame_id', frameId);
+
+    const [ownedRes, framesRes, profilesRes, buysRes] = await Promise.all([
+      oq,
+      supabase.from('gh_avatar_frame').select('id, name, price, thumb_url, enabled'),
+      supabase.from('gh_play_profile').select('id, frame_id'),
+      supabase.from('gh_coin_ledger').select('user_id, delta, detail, created_at')
+        .eq('sku', 'avatar_frame').order('created_at', { ascending: false }).limit(1000),
+    ]);
+    if (ownedRes.error) throw ownedRes.error;
+
+    const fmap = new Map((framesRes.data || []).map(f => [f.id, f]));
+    const equipped = new Map((profilesRes.data || [])
+      .filter(p => p.frame_id).map(p => [String(p.id), p.frame_id]));
+    const buys = new Map();
+    (buysRes.data || []).forEach(b => {
+      const fid = b.detail && (b.detail.frame_id || b.detail.frameId);
+      if (!fid) return;
+      const k = String(b.user_id) + '|' + String(fid);
+      if (!buys.has(k)) buys.set(k, b);
+    });
+
+    const all = ownedRes.data || [];
+    const briefs = await safeUserBriefs(supabase, all.map(r => r.user_id));
+    let list = withUserBriefs(all, briefs).map(o => {
+      const f = fmap.get(o.frame_id) || {};
+      const buy = buys.get(String(o.user_id) + '|' + String(o.frame_id));
+      return {
+        user_id: o.user_id,
+        user_email: o.user_email || '',
+        user_name: o.user_name || '',
+        frame_id: o.frame_id,
+        frame_name: f.name || o.frame_id,
+        thumb_url: f.thumb_url || '',
+        price: buy ? -Number(buy.delta) : (f.price ?? null),
+        paid_at: buy?.created_at || null,
+        owned_at: o.owned_at,
+        equipped: equipped.get(String(o.user_id)) === o.frame_id,
+        frame_enabled: f.enabled !== false,
+      };
+    });
+    if (q) list = list.filter(r => searchableUserText(r).includes(q));
+    const paged = memoryPagination(list, page, limit, all.length >= 1000);
+    return jsonResp({
+      records: paged.rows,
+      frames: (framesRes.data || []).map(f => ({ id: f.id, name: f.name })),
+      users: Object.fromEntries([...briefs].map(([k, v]) => [k, { email: v.email || '', name: v.name || '' }])),
+      pagination: paged.pagination,
+      meta: { truncated: paged.truncated },
     }, 200, corsHeaders);
   } catch (e) {
     return jsonResp({ error: e.message }, 500, corsHeaders);

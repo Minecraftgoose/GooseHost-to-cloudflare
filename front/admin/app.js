@@ -271,6 +271,8 @@
         tools: { ownerId: '', result: null },
         blocks: { page: 1, q: '', kind: '', hits: null },
         frames: { items: [] },
+        coins: { page: 1, q: '', type: '' },
+        frameOwners: { page: 1, q: '', frame_id: '' },
         siteDetail: null,
         userDetail: null,
         selection: { users: new Set(), sites: new Set() },
@@ -709,7 +711,8 @@
             ['邮箱确认时间', fmtDate(u.emailConfirmedAt)],
             ['账号更新时间', fmtDate(u.updatedAt)],
             ['登录方式', esc((u.providers || []).join(', ') || u.provider || '—')],
-            ['账号类型', u.isAnonymous ? badge('匿名用户', 'warn') : badge('正式用户', 'ok')],
+            ['账号类型', u.isAnonymous ? badge('匿名用户', 'warn') : (u.emailConfirmedAt ? badge('正式用户', 'ok') : badge('未验证邮箱', 'warn'))],
+            ['邮箱验证', u.emailConfirmedAt ? badge('已验证', 'ok') : badge('未验证', 'warn')],
             ['封禁状态', banned ? badge('封禁至 ' + fmtDate(u.bannedUntil), 'danger') : badge('正常', 'ok')],
         ]));
         html += cardPadded('fa-chart-simple', '名下站点概况',
@@ -722,14 +725,44 @@
         html += `</div>`;
 
         html += cardPadded(COIN_ICON, '鹅币',
-            kv([['当前余额', `<strong style="font-size:18px">${fmtNum(d.coinBalance || 0)}</strong>`]]) +
+            kv([
+                ['当前余额', `<strong style="font-size:18px">${fmtNum(d.coinBalance || 0)}</strong>`],
+                ['连签天数', fmtNum(d.coinAccount && d.coinAccount.streak)],
+                ['最后签到', fmtDate(d.coinAccount && d.coinAccount.last_checkin)],
+            ]) +
             `<div class="gh-divider"></div>` +
             `<div class="gh-grid gh-grid-2" style="gap:10px">` +
             `<div class="gh-field"><label class="gh-label">发放 / 扣减（正数发、负数扣）</label>` +
             `<input id="coinAdjustDelta" class="gh-input" type="number" step="1" placeholder="例如 50 或 -20"></div>` +
             `<div class="gh-field"><label class="gh-label">备注</label>` +
             `<input id="coinAdjustNote" class="gh-input" maxlength="100" placeholder="可选"></div></div>`,
+            `<button class="gh-btn" data-action="coin-user-filter" data-uid="${esc(u.uid)}"><i class="fas fa-list"></i> 全部流水</button>` +
             `<button class="gh-btn gh-btn-primary" data-action="coin-adjust" data-uid="${esc(u.uid)}"><i class="fas fa-paper-plane"></i> 提交</button>`);
+
+        const coinRows = (d.coinLedger || []).map(x => {
+            const det = coinDetail(x);
+            return `<tr><td>${esc(coinTypeLabel(x))}</td>` +
+                `<td class="gh-cell-strong">${x.delta > 0 ? '+' : ''}${fmtNum(x.delta)}</td>` +
+                `<td class="gh-cell-muted">${esc(det.ref || x.site_name || '—')}</td>` +
+                `<td class="gh-cell-muted">${esc(det.note || '—')}</td>` +
+                `<td class="gh-cell-muted gh-nowrap">${fmtDate(x.created_at)}</td>` +
+                `<td class="gh-cell-muted">${fmtNum(x.balance_after)}</td></tr>`;
+        });
+        html += card('fa-receipt', `鹅币流水（最近 ${coinRows.length} 条）`,
+            tableHtml(['类型', '变动', '关联', '备注', '时间', '变动后余额'], coinRows,
+                empty('fa-receipt', '暂无鹅币流水'), ['110px', '80px', '', '', '150px', '100px']));
+
+        const frameRows = (d.frames || []).map(f => `<tr>
+            <td><div class="gh-frame-owner-name"><img class="gh-frame-admin-thumb gh-frame-owner-thumb" src="${esc(f.thumb_url)}" alt="" loading="lazy">` +
+                `<span class="gh-cell-strong">${esc(f.name)}</span></div></td>
+            <td class="gh-mono gh-cell-muted">${esc(f.frame_id)}</td>
+            <td class="gh-cell-muted">${f.price == null ? '—' : fmtNum(f.price)}</td>
+            <td>${f.equipped ? badge('佩戴中', 'ok') : (f.enabled ? badge('已拥有', 'muted') : badge('款式已下架', 'warn'))}</td>
+            <td class="gh-cell-muted gh-nowrap">${fmtDate(f.owned_at)}</td></tr>`);
+        html += card('fa-id-badge', `已拥有头像框（${frameRows.length}）`,
+            tableHtml(['款式', 'ID', '价格', '状态', '获得时间'], frameRows,
+                empty('fa-id-badge', '还没有头像框'), ['', '70px', '80px', '100px', '150px']),
+            `<button class="gh-btn" data-action="frame-user-filter" data-uid="${esc(u.uid)}"><i class="fas fa-user-group"></i> 在拥有明细中查看</button>`);
 
         const siteRows = (d.sites || []).map(s => `<tr class="gh-row-click" data-action="open-site" data-slug="${esc(s.name)}" data-from="${esc(u.uid)}">
             <td class="gh-cell-select" data-action="select-cell" data-scope="sites" data-id="${esc(s.name)}"><input type="checkbox" class="gh-check" data-action="select" data-scope="sites" data-id="${esc(s.name)}" ${sel('sites').has(s.name) ? 'checked' : ''} aria-label="选择站点 ${esc(s.name)}"></td>
@@ -946,24 +979,64 @@
      * 鹅币设置
      * ------------------------------------------------------------------ */
 
+    function coinTypeLabel(x) {
+        if (x.sku === 'avatar_frame') return '头像框';
+        return { checkin: '每日签到', purchase: '购买扩容', admin_adjust: '管理员调账' }[x.reason] || x.reason || '—';
+    }
+    function coinDetail(x) {
+        const d = x.detail;
+        if (d && typeof d === 'object') {
+            return { ref: d.frame_id ? (d.name || d.frame_id) : '', note: d.note ? String(d.note) : '' };
+        }
+        return { ref: '', note: typeof d === 'string' ? d : '' };
+    }
+    function userCell(u) {
+        return `<div class="gh-cell-strong">${esc(u.user_email || shortUid(u.user_id))}</div>` +
+            (u.user_name ? `<div class="gh-cell-muted">${esc(u.user_name)}</div>` : '') +
+            `<div class="gh-cell-muted gh-mono gh-admin-uid">${esc(u.user_id || '')}</div>`;
+    }
+    function coinToolbar() {
+        const s = state.coins;
+        const opts = [['', '全部类型'], ['checkin', '每日签到'], ['purchase', '购买扩容'],
+                      ['admin_adjust', '管理员调账'], ['avatar_frame', '头像框']];
+        return searchHtml('coins', '搜邮箱 / 名字 / UID / 站点 / 备注', s.q) +
+            `<select class="gh-select" data-filter="coins-type">` +
+            opts.map(([v, t]) => `<option value="${v}" ${s.type === v ? 'selected' : ''}>${t}</option>`).join('') +
+            `</select>` + refreshBtn();
+    }
+    function coinLedgerTable(d) {
+        const rows = (d.ledger || []).map(x => {
+            const det = coinDetail(x);
+            const ref = det.ref || x.site_name || '—';
+            return `<tr>
+                <td>${userCell(x)}</td>
+                <td>${esc(coinTypeLabel(x))}</td>
+                <td class="gh-cell-strong">${x.delta > 0 ? '+' : ''}${fmtNum(x.delta)}</td>
+                <td class="gh-cell-muted">${esc(ref)}</td>
+                <td class="gh-cell-muted">${esc(det.note || '—')}</td>
+                <td class="gh-cell-muted gh-nowrap">${fmtDate(x.created_at)}</td>
+                <td class="gh-cell-muted">${fmtNum(x.balance_after)}</td>
+                <td class="gh-cell-actions" data-action="actions-cell">
+                    <button class="gh-btn gh-btn-sm" data-action="open-user" data-uid="${esc(x.user_id)}"><i class="fas fa-arrow-up-right-from-square"></i> 详情</button>
+                </td></tr>`;
+        });
+        return tableHtml(
+            ['用户', '类型', '变动', '关联', '备注', '时间', '变动后余额', ''], rows,
+            empty('fa-receipt', state.coins.q || state.coins.type ? '没有匹配的流水' : '暂无鹅币流水'),
+            ['', '110px', '80px', '', '', '150px', '100px', '90px']
+        ) + pagerHtml(d.pagination, 'coins');
+    }
     async function renderCoinSettings(token) {
         setCrumb([{ text: '鹅币设置' }]);
         view.innerHTML = pageHead(COIN_ICON, '鹅币设置', '扩容定价与全部流水', refreshBtn()) + loading();
+        const s = state.coins;
         const [skus, led] = await Promise.all([
             api('/api/coins/skus'),
-            api('/api/admin/coins')
+            api('/api/admin/coins?' + qs({ page: s.page, limit: PAGE_SIZE, q: s.q, type: s.type }))
         ]);
         if (!guard(token)) return;
         const cfg = (skus.skus || []).find(k => k.code === 'site_quota');
         const kb = Number(cfg && cfg.config && cfg.config.kb_per_coin) || 100;
-        const labels = { checkin: '每日签到', purchase: '购买扩容', admin_adjust: '管理员调账' };
-        const rows = (led.ledger || []).map(x => `<tr>
-            <td class="gh-cell-muted gh-mono" title="${esc(x.user_id)}">${esc(String(x.user_id || '').slice(0, 8))}…</td>
-            <td>${esc(labels[x.reason] || x.reason)}</td>
-            <td class="gh-cell-strong">${x.delta > 0 ? '+' : ''}${fmtNum(x.delta)}</td>
-            <td class="gh-cell-muted">${esc(x.site_name || '—')}</td>
-            <td class="gh-cell-muted gh-nowrap">${fmtDate(x.created_at)}</td>
-            <td class="gh-cell-muted">${fmtNum(x.balance_after)}</td></tr>`).join('');
 
         let html = pageHead(COIN_ICON, '鹅币设置', '定价与流水', refreshBtn());
         html += cardPadded('fa-tag', '扩容定价',
@@ -971,9 +1044,8 @@
             `<input id="coinKbPerCoin" class="gh-input" type="number" min="1" step="1" value="${kb}"></div>` +
             `<p class="gh-note" style="margin-top:8px">当前 1 鹅币 = ${kb} KB。只能填正整数；改动只影响之后的购买，已购站点额度不变。</p>`,
             `<button class="gh-btn gh-btn-primary" data-action="coin-price-save"><i class="fas fa-floppy-disk"></i> 保存定价</button>`);
-        html += card('fa-receipt', '最近 100 条流水', tableHtml(
-            ['用户', '类型', '变动', '站点', '时间', '变动后余额'], [rows].flat().filter(Boolean),
-            empty('fa-receipt', '暂无鹅币流水')));
+        html += card('fa-receipt', `鹅币流水（${fmtNum(led.pagination && led.pagination.total)}）`,
+            coinLedgerTable(led), coinToolbar());
         view.innerHTML = html;
     }
 
@@ -1038,6 +1110,34 @@
         );
     }
 
+    function frameOwnersToolbar(d) {
+        const s = state.frameOwners;
+        const opts = [['', '全部款式']].concat((d.frames || []).map(f => [f.id, `${f.name}（${f.id}）`]));
+        return searchHtml('frameOwners', '搜邮箱 / 名字 / UID / 款式', s.q) +
+            `<select class="gh-select" data-filter="frame-owners-frame">` +
+            opts.map(([v, t]) => `<option value="${esc(v)}" ${s.frame_id === v ? 'selected' : ''}>${esc(t)}</option>`).join('') +
+            `</select>` +
+            (s.frame_id || s.q ? `<button class="gh-btn" data-action="frame-owners-clear"><i class="fas fa-xmark"></i> 清除</button>` : '') +
+            refreshBtn();
+    }
+    function frameOwnersTable(d) {
+        const rows = (d.records || []).map(r => `<tr>
+            <td>${userCell(r)}</td>
+            <td><div class="gh-frame-owner-name"><img class="gh-frame-admin-thumb gh-frame-owner-thumb" src="${esc(r.thumb_url)}" alt="" loading="lazy">` +
+                `<span class="gh-cell-strong">${esc(r.frame_name)}</span></div></td>
+            <td class="gh-mono gh-cell-muted">${esc(r.frame_id)}</td>
+            <td class="gh-cell-strong">${r.price == null ? '—' : fmtNum(r.price)}</td>
+            <td>${r.equipped ? badge('佩戴中', 'ok') : (r.frame_enabled ? badge('已拥有', 'muted') : badge('款式已下架', 'warn'))}</td>
+            <td class="gh-cell-muted gh-nowrap">${fmtDate(r.paid_at || r.owned_at)}</td>
+            <td class="gh-cell-actions" data-action="actions-cell">
+                <button class="gh-btn gh-btn-sm" data-action="open-user" data-uid="${esc(r.user_id)}"><i class="fas fa-arrow-up-right-from-square"></i> 详情</button>
+            </td></tr>`);
+        return tableHtml(
+            ['用户', '款式', 'ID', '实付鹅币', '状态', '购买时间', ''], rows,
+            empty('fa-id-badge', state.frameOwners.q || state.frameOwners.frame_id ? '没有匹配的拥有记录' : '还没有人购买头像框'),
+            ['', '', '70px', '90px', '100px', '150px', '90px']
+        ) + pagerHtml(d.pagination, 'frameOwners');
+    }
     async function renderFrames(token) {
         setCrumb([{ text: '头像框' }]);
         const write = adminRole !== 'readonly';
@@ -1045,7 +1145,11 @@
             '价格、上下架、排序与款式都在这里维护；加新款不必跑 SQL',
             (write ? `<button class="gh-btn gh-btn-primary" data-action="frame-add"><i class="fas fa-plus"></i> 新增款式</button>` : '') + refreshBtn());
         view.innerHTML = head + loading();
-        const d = await api('/api/admin/frames');
+        const s = state.frameOwners;
+        const [d, owners] = await Promise.all([
+            api('/api/admin/frames'),
+            api('/api/admin/frames/owners?' + qs({ page: s.page, limit: PAGE_SIZE, q: s.q, frame_id: s.frame_id }))
+        ]);
         if (!guard(token)) return;
         state.frames.items = d.frames || [];
         const rows = state.frames.items.map(f => {
@@ -1059,6 +1163,7 @@
                   `<button class="gh-btn gh-btn-sm gh-btn-link" data-action="frame-toggle" data-id="${esc(f.id)}">${f.enabled ? '下架' : '上架'}</button>` +
                   `<button class="gh-btn gh-btn-sm gh-btn-link gh-btn-danger" data-action="frame-delete" data-id="${esc(f.id)}">删除</button>`
                 : '';
+            const soldCell = `<button class="gh-btn gh-btn-sm gh-btn-link" data-action="frame-owners-filter" data-id="${esc(f.id)}" title="查看谁买了这款">${fmtNum(f.sold)} <i class="fas fa-user-group"></i></button>`;
             return `<tr>` +
                 `<td><img class="gh-frame-admin-thumb" src="${esc(f.thumb_url)}" alt="" loading="lazy"></td>` +
                 `<td class="gh-mono">${esc(f.id)}</td>` +
@@ -1068,16 +1173,17 @@
                 `<td>${status}</td>` +
                 `<td class="gh-cell-muted">${Number(f.inner_ratio)}</td>` +
                 `<td class="gh-cell-muted">${fmtNum(f.sort)}</td>` +
-                `<td class="gh-cell-muted">${fmtNum(f.sold)}</td>` +
+                `<td>${soldCell}</td>` +
                 `<td class="gh-cell-actions">${ops}</td></tr>`;
         });
         let html = head;
         html += card('fa-id-badge', `款式目录（${state.frames.items.length}）`, tableHtml(
             ['预览', 'ID', '名称', '标签', '价格', '状态', '内圈', '排序', '已售', '操作'],
             rows, empty('fa-id-badge', '还没有头像框，点「新增款式」加第一款')));
-        html += cardPadded('fa-circle-info', '运营说明',
-            `<p class="gh-note">改价只影响之后的购买，已买过的不补差价也不退币；销售额按「拥有人数」统计。` +
-            `下架后商店里不再出现，但已经买过的人仍可在个人资料设置里佩戴。删除仅允许用于无人拥有的款式。</p>`);
+        html += `<section class="gh-card" id="frame-owners-card">` +
+            `<div class="gh-card-head"><div class="gh-card-title">${iconHtml('fa-user-group')}拥有明细（${fmtNum(owners.pagination && owners.pagination.total)}）</div>` +
+            `<div class="gh-toolbar">${frameOwnersToolbar(owners)}</div></div>` +
+            `<div class="gh-card-body" style="padding:0">${frameOwnersTable(owners)}</div></section>`;
         view.innerHTML = html;
     }
 
@@ -1581,6 +1687,35 @@
                 });
                 break;
             }
+            case 'frame-owners-filter': {
+                state.frameOwners.frame_id = ds.id || '';
+                state.frameOwners.page = 1;
+                await reload();
+                const card = document.getElementById('frame-owners-card');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                break;
+            }
+            case 'frame-owners-clear': {
+                state.frameOwners.frame_id = '';
+                state.frameOwners.q = '';
+                state.frameOwners.page = 1;
+                await reload();
+                break;
+            }
+            case 'coin-user-filter': {
+                state.coins.q = ds.uid || '';
+                state.coins.type = '';
+                state.coins.page = 1;
+                navigate('coins');
+                break;
+            }
+            case 'frame-user-filter': {
+                state.frameOwners.q = ds.uid || '';
+                state.frameOwners.frame_id = '';
+                state.frameOwners.page = 1;
+                navigate('frames');
+                break;
+            }
             case 'frame-add': frameModal(null); break;
             case 'frame-edit': {
                 const f = state.frames.items.find(x => x.id === ds.id);
@@ -1804,6 +1939,8 @@
         else if (scope === 'sites') { state.sites.q = val; state.sites.page = 1; await withFocus(() => renderSites(currentToken())); }
         else if (scope === 'play') { state.play.q = val; state.play.page = 1; await withFocus(() => renderPlay(currentToken())); }
         else if (scope === 'blocks') { state.blocks.q = val; state.blocks.page = 1; await withFocus(() => renderBlocks(currentToken())); }
+        else if (scope === 'coins') { state.coins.q = val; state.coins.page = 1; await withFocus(() => renderCoinSettings(currentToken())); }
+        else if (scope === 'frameOwners') { state.frameOwners.q = val; state.frameOwners.page = 1; await withFocus(() => renderFrames(currentToken())); }
     }
 
     document.addEventListener('change', (ev) => {
@@ -1815,6 +1952,8 @@
         else if (f === 'sites-order') { clearSelection('sites'); state.sites.order = t.value; state.sites.page = 1; reload(); }
         else if (f === 'orphan-owner') { state.tools.ownerId = t.value.trim(); }
         else if (f === 'blocks-kind') { state.blocks.kind = t.value; state.blocks.page = 1; reload(); }
+        else if (f === 'coins-type') { state.coins.type = t.value; state.coins.page = 1; reload(); }
+        else if (f === 'frame-owners-frame') { state.frameOwners.frame_id = t.value; state.frameOwners.page = 1; reload(); }
     });
 
     document.addEventListener('keydown', (ev) => {

@@ -6,6 +6,7 @@ import { checkRateLimit } from './utils/rate-limit.js';
 import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
 import { QUOTA_COLUMNS, quotaFor, pricingFrom, remainingCoins, previewQuota } from './utils/site-quota.js';
+import { safeUserBriefs, withUserBriefs, searchableUserText, memoryPagination } from './utils/admin-data.js';
 
 function todayCN() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -189,19 +190,56 @@ export async function handleCoinPurchase(request, env, corsHeaders) {
   }
 }
 
+const LEDGER_COLS = 'id, user_id, sku, delta, reason, ref_date, site_name, detail, balance_after, created_at';
+const LEDGER_SCAN_CAP = 1000;
+
+/** 带人、可筛选、可分页；q 需要邮箱/名字，走 briefs 后在内存里过滤 */
 export async function handleAdminCoins(request, env, corsHeaders) {
   const role = await getAdminRole(request, env);
   if (!role) return jsonResp({ error: 'Forbidden' }, 403, corsHeaders);
   try {
     const supabase = makeSupabase(env);
-    const uid = new URL(request.url).searchParams.get('user_id');
-    let q = supabase.from('gh_coin_ledger')
-      .select('id, user_id, sku, delta, reason, ref_date, site_name, detail, balance_after, created_at')
-      .order('created_at', { ascending: false }).limit(100);
-    if (uid) q = q.eq('user_id', uid);
-    const { data, error } = await q;
-    if (error) throw error;
-    return jsonResp({ ledger: data || [] }, 200, corsHeaders);
+    const sp = new URL(request.url).searchParams;
+    const q = String(sp.get('q') || '').trim().toLowerCase().slice(0, 100);
+    const reason = String(sp.get('reason') || '').trim().slice(0, 40);
+    const sku = String(sp.get('sku') || '').trim().slice(0, 40);
+    const type = String(sp.get('type') || '').trim().slice(0, 40);
+    const uid = String(sp.get('user_id') || '').trim();
+    const page = Math.max(1, Number.parseInt(sp.get('page'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(sp.get('limit'), 10) || 25));
+
+    let base = () => {
+      let z = supabase.from('gh_coin_ledger')
+        .select(LEDGER_COLS, { count: 'exact' })
+        .order('created_at', { ascending: false }).order('id', { ascending: false });
+      if (uid) z = z.eq('user_id', uid);
+      if (reason) z = z.eq('reason', reason);
+      if (sku) z = z.eq('sku', sku);
+      if (type === 'avatar_frame') z = z.eq('sku', 'avatar_frame');
+      else if (type) z = z.eq('reason', type);
+      return z;
+    };
+
+    let rows, pagination, truncated = false;
+    if (q) {
+      const { data, error } = await base().limit(LEDGER_SCAN_CAP);
+      if (error) throw error;
+      const all = data || [];
+      const briefs = await safeUserBriefs(supabase, all.map(r => r.user_id));
+      const matched = withUserBriefs(all, briefs).filter(r => searchableUserText(r).includes(q));
+      const paged = memoryPagination(matched, page, limit, all.length >= LEDGER_SCAN_CAP);
+      rows = paged.rows; pagination = paged.pagination; truncated = paged.truncated;
+    } else {
+      const { data, error, count } = await base().range((page - 1) * limit, page * limit - 1);
+      if (error) throw error;
+      rows = data || [];
+      const total = Number(count ?? rows.length);
+      pagination = { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) };
+    }
+    const briefs = await safeUserBriefs(supabase, rows.map(r => r.user_id));
+    const ledger = withUserBriefs(rows, briefs);
+    const users = Object.fromEntries([...briefs].map(([k, v]) => [k, { email: v.email || '', name: v.name || '' }]));
+    return jsonResp({ ledger, users, pagination, meta: { truncated } }, 200, corsHeaders);
   } catch (e) {
     return jsonResp({ error: e.message }, 500, corsHeaders);
   }
