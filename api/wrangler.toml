@@ -76,3 +76,18 @@ namespace_id = "8105"
 [ratelimits.simple]
 limit = 40
 period = 60
+
+# 公开站点读取：按来源与按站点分别计数。
+[[ratelimits]]
+name = "RL_120_60"
+namespace_id = "8106"
+[ratelimits.simple]
+limit = 120
+period = 60
+
+[[ratelimits]]
+name = "RL_600_60"
+namespace_id = "8107"
+[ratelimits.simple]
+limit = 600
+period = 60

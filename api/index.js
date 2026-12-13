@@ -6,6 +6,7 @@ import { bindRequestContext } from './utils/request-context.js';
 import { evaluateBlock, getClientIp } from './utils/block-rules.js';
 import { recordBlockHit } from './utils/block-audit.js';
 import { shouldBlockDuringLockdown } from './utils/emergency.js';
+import { isPublicSiteRead, shieldPublicSite } from './utils/site-shield.js';
 
 import { handleRegister } from './auth/register.js';
 import { handleLogin } from './auth/login.js';
@@ -142,6 +143,12 @@ export default {
           ruleId: verdict.rule.id, value: verdict.rule.value, path: url.pathname,
         });
       }
+    }
+
+    // === 公开站点读取防护 ===
+    if (isPublicSiteRead(method, pathParts)) {
+      const shield = await shieldPublicSite(request, env, url, pathParts);
+      if (shield) return shield;
     }
 
     // === 应急熔断 ===

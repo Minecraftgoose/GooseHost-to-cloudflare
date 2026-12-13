@@ -36,6 +36,9 @@ export const RATE_LIMIT = {
   create_global: { limit: 10, windowSec: 60 },
   create_user:   { limit: 8,  windowSec: 3600 },
   reg_email:     { limit: 3,  windowSec: 3600 },
+  site_read:        { limit: 120, windowSec: 60 },
+  site_read_strict: { limit: 20,  windowSec: 60 },
+  site_read_site:   { limit: 600, windowSec: 60 },
 };
 
 // wrangler.toml 里的 [[ratelimits]] 绑定名。同一 namespace 内不同 action 用
@@ -49,6 +52,9 @@ const SHORT_BINDING = Object.freeze({
   me_update:    'RL_20_60',
   play_comment: 'RL_20_60',
   play_write:   'RL_40_60',
+  site_read:        'RL_120_60',
+  site_read_strict: 'RL_20_60',
+  site_read_site:   'RL_600_60',
 });
 
 // 长窗口 / 带 lockout 的档位走 SQL：binding 的 period 只支持 10 / 60 秒。
