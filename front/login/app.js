@@ -8,6 +8,7 @@
                     window.API_URL = d.apiUrl;
                     API_URL = d.apiUrl; 
                 }
+                setupCaptcha(d && d.hcaptchaSiteKey);
             })
             .catch(() => {});
 
@@ -64,6 +65,35 @@
 
         const E = window.GHAuthErrors;
 
+        var captchaSiteKey = null;
+        function setupCaptcha(sitekey) {
+            captchaSiteKey = String(sitekey || '');
+            var C = window.GHCaptcha;
+            [['login', 'loginCaptcha'], ['forgot', 'forgotCaptcha']].forEach(function (p) {
+                var box = document.getElementById(p[1]);
+                if (!box) return;
+                if (!captchaSiteKey) { box.textContent = '人机验证未配置，请联系管理员'; return; }
+                C.mount(p[0], box, { sitekey: captchaSiteKey }).catch(function () {
+                    box.textContent = '人机验证加载失败，请刷新页面重试';
+                });
+            });
+        }
+        function takeCaptcha(key, show) {
+            if (captchaSiteKey === null) { show('人机验证尚未就绪，请刷新页面重试', 'error'); return null; }
+            if (!captchaSiteKey) { show('人机验证未配置，请联系管理员', 'error'); return null; }
+            var t = window.GHCaptcha.token(key);
+            if (!t) {
+                show('请先完成人机验证', 'error');
+                window.GHCaptcha.execute(key);
+                return null;
+            }
+            return t;
+        }
+        function resetCaptcha(key) {
+            if (captchaSiteKey) { try { window.GHCaptcha.reset(key); } catch (e) {} }
+        }
+
+
         function resetLoginBtn() {
             const btn = document.getElementById('loginBtn');
             btn.disabled = false;
@@ -80,6 +110,9 @@
                 return;
             }
 
+            const captchaToken = takeCaptcha('login', showMsg);
+            if (captchaToken === null) return;
+
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 登录中...';
 
@@ -88,13 +121,15 @@
                 res = await E.fetchWithTimeout(API_URL + '/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password })
+                    body: JSON.stringify({ email, password, captchaToken })
                 });
             } catch (err) {
                 showMsg(E.describeNetworkError(err), 'error');
+                resetCaptcha('login');
                 resetLoginBtn();
                 return;
             }
+            resetCaptcha('login');
 
             // 502 网关会返回 HTML 错误页，readResponse 内部吞掉解析异常，
             // 不会再让 "Unexpected token '<'" 这种技术错误出现在用户界面上。
@@ -140,6 +175,8 @@
             const email = document.getElementById('forgotEmail').value.trim();
             const btn = document.getElementById('forgotBtn');
             if (!email) { showForgotMsg('请输入邮箱', 'error'); return; }
+            const captchaToken = takeCaptcha('forgot', showForgotMsg);
+            if (captchaToken === null) return;
 
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发送中...';
@@ -149,15 +186,17 @@
                 res = await E.fetchWithTimeout(API_URL + '/api/forgot-password', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email })
+                    body: JSON.stringify({ email, captchaToken })
                 });
             } catch (err) {
                 showForgotMsg(E.describeNetworkError(err), 'error');
+                resetCaptcha('forgot');
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-paper-plane"></i> 发送重置邮件';
                 return;
             }
 
+            resetCaptcha('forgot');
             const { data } = await E.readResponse(res);
             if (!res.ok) {
                 showForgotMsg(E.message(res, data, 'forgot'), 'error');

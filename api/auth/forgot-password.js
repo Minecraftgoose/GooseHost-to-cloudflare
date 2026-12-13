@@ -3,6 +3,7 @@
 import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
 import { fetchEmailMap } from '../utils/email-map.js';
+import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
 
 const RESET_PAGE = 'https://host.goose.gs.cn/reset-password.html';
 
@@ -16,6 +17,9 @@ export async function handleForgotPassword(request, env, corsHeaders) {
   try { body = await request.json(); } catch {
     return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
   }
+
+  const cap = requireCaptcha(env, body);
+  if (cap) return jsonResp(cap, 400, corsHeaders);
 
   const email = (body?.email || '').trim().toLowerCase();
   if (!email || !/^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{1,64}$/.test(email)) {
@@ -43,7 +47,7 @@ export async function handleForgotPassword(request, env, corsHeaders) {
         'Content-Type': 'application/json',
         apikey: env.SUPABASE_ANON_KEY,
       },
-      body: JSON.stringify({ email, redirect_to: RESET_PAGE }),
+      body: JSON.stringify({ email, redirect_to: RESET_PAGE, ...captchaMeta(body) }),
     });
     return jsonResp({
       success: true,

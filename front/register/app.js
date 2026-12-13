@@ -4,10 +4,34 @@
         // 与登录页一致：实例地址可能变，硬编码会让失败永远只能报「网络错误」
         fetch(API_URL_FALLBACK + '/api/config')
             .then(r => r.json())
-            .then(d => { if (d && d.apiUrl) { window.API_URL = d.apiUrl; API_URL = d.apiUrl; } })
+            .then(d => {
+                if (d && d.apiUrl) { window.API_URL = d.apiUrl; API_URL = d.apiUrl; }
+                setupCaptcha(d && d.hcaptchaSiteKey);
+            })
             .catch(() => {});
 
         const E = window.GHAuthErrors;
+
+        var captchaSiteKey = null;
+        function setupCaptcha(sitekey) {
+            captchaSiteKey = String(sitekey || '');
+            var box = document.getElementById('registerCaptcha');
+            if (!box) return;
+            if (!captchaSiteKey) { box.textContent = '人机验证未配置，请联系管理员'; return; }
+            window.GHCaptcha.mount('register', box, { sitekey: captchaSiteKey }).catch(function () {
+                box.textContent = '人机验证加载失败，请刷新页面重试';
+            });
+        }
+        function takeCaptcha() {
+            if (captchaSiteKey === null) { showMsg('人机验证尚未就绪，请刷新页面重试'); return null; }
+            if (!captchaSiteKey) { showMsg('人机验证未配置，请联系管理员'); return null; }
+            var t = window.GHCaptcha.token('register');
+            if (!t) { showMsg('请先完成人机验证'); window.GHCaptcha.execute('register'); return null; }
+            return t;
+        }
+        function resetCaptcha() {
+            if (captchaSiteKey) { try { window.GHCaptcha.reset('register'); } catch (e) {} }
+        }
 
         function activateDotBg() {
             const bgLayer = document.getElementById('bgLayer');
@@ -58,6 +82,9 @@
             if (password !== confirmPassword) { showMsg('两次密码不一致', 'error'); return; }
             if (password.length < 6) { showMsg('密码至少 6 位', 'error'); return; }
 
+            const captchaToken = takeCaptcha();
+            if (captchaToken === null) return;
+
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 注册中...';
 
@@ -71,13 +98,15 @@
                 res = await E.fetchWithTimeout(API_URL + '/api/register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password, nickname })
+                    body: JSON.stringify({ email, password, nickname, captchaToken })
                 });
             } catch (err) {
                 showMsg(E.describeNetworkError(err), 'error');
+                resetCaptcha();
                 resetBtn();
                 return;
             }
+            resetCaptcha();
 
             // 后端返回 { error: '…' }，旧版只读 data.msg，于是所有具体原因
             // 都被吞成一句「注册失败」。这里统一从全部字段里解析并翻译。

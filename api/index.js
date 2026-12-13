@@ -182,7 +182,7 @@ export default {
 
     // GET /api/config
     if (url.pathname === '/api/config' && method === 'GET') {
-      return jsonResp({ apiUrl: url.origin }, 200, corsHeaders);
+      return jsonResp({ apiUrl: url.origin, hcaptchaSiteKey: String(env.HCAPTCHA_SITE_KEY || '').trim() }, 200, corsHeaders);
     }
 
     // GET /api/announcement - 公告

@@ -332,3 +332,7 @@
         i.fab:not(.fa-spin):hover {
             transform: scale(1.08);
         }
+
+/* 人机验证组件：居中、等高度、加载失败时的提示 */
+.captcha-box { display: flex; justify-content: center; align-items: center; min-height: 78px; margin: 4px 0 14px; text-align: center; font-size: 13px; color: var(--text-secondary, #8a9a92); }
+.captcha-box > div, .captcha-box > iframe { max-width: 100%; }

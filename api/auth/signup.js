@@ -13,6 +13,8 @@ import { assertEmailAllowed } from './email-guard.js';
 import {
   duplicateEmailMessage, hasDuplicateEmailError, isObfuscatedSignup,
 } from '../utils/signup-guard.js';
+import { recordSignupIp } from '../utils/signup-ip.js';
+import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
 
 export async function handleSignup(request, env, corsHeaders) {
   const rl = await checkRateLimit(request, env, 'reg_ip');
@@ -21,7 +23,10 @@ export async function handleSignup(request, env, corsHeaders) {
   }
 
   try {
-    const { email, password } = await request.json();
+    const body = await request.json();
+    const cap = requireCaptcha(env, body);
+    if (cap) return jsonResp(cap, 400, corsHeaders);
+    const { email, password } = body;
 
     if (!email || !password || password.length < 6) {
       return jsonResp({ error: '邮箱或密码格式不正确' }, 400, corsHeaders);
@@ -58,7 +63,7 @@ export async function handleSignup(request, env, corsHeaders) {
         'apikey': env.SUPABASE_ANON_KEY,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ email: normalized, password, redirect_to: 'https://host.goose.gs.cn/login.html' })
+      body: JSON.stringify({ email: normalized, password, redirect_to: 'https://host.goose.gs.cn/login.html', ...captchaMeta(body) })
     });
     const supabaseData = await supabaseRes.json();
 
@@ -76,6 +81,8 @@ export async function handleSignup(request, env, corsHeaders) {
     if (isObfuscatedSignup(supabaseData)) {
       return jsonResp({ error: duplicateEmailMessage(), code: 'EMAIL_ALREADY_REGISTERED' }, 409, corsHeaders);
     }
+
+    if (supabaseData.id) await recordSignupIp(request, env, supabaseData.id);
 
     return jsonResp({ success: true, message: '验证邮件发给你了，请查收' }, 200, corsHeaders);
   } catch {

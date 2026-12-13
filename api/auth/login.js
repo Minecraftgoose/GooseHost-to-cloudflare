@@ -2,6 +2,7 @@
 
 import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
+import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
 
 export async function handleLogin(request, env, corsHeaders) {
   const rl_ip = await checkRateLimit(request, env, 'login');
@@ -15,7 +16,10 @@ export async function handleLogin(request, env, corsHeaders) {
   }
 
   try {
-    const { email, password } = await request.json();
+    const body = await request.json();
+    const cap = requireCaptcha(env, body);
+    if (cap) return jsonResp(cap, 400, corsHeaders);
+    const { email, password } = body;
     
     const res = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
       method: 'POST',
@@ -23,7 +27,7 @@ export async function handleLogin(request, env, corsHeaders) {
         'apikey': env.SUPABASE_ANON_KEY,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password, ...captchaMeta(body) })
     });
     const data = await res.json();
     

@@ -15,6 +15,10 @@ import {
   MAX_BATCH_USERS, MAX_BATCH_BAN_USERS,
   deleteUserCore, deleteSiteCore, setUserBanCore, runBatch,
 } from '../utils/admin-actions.js';
+import {
+  collectDeleteContext, buildDeleteBlockRules, applyDeleteBlockRules,
+} from '../utils/delete-block.js';
+import { forgetSignupIps } from '../utils/signup-ip.js';
 
 const SELF_BLOCK = '不能封禁、解封或删除当前登录的管理员账号';
 
@@ -41,6 +45,14 @@ export async function batchUsersCore(supabase, env, body, adminId) {
   if (parsed.error) return { status: 400, data: { error: parsed.error } };
 
   const duration = normalizeBanDuration(body?.duration);
+  const flags = {
+    blockEmail: body?.blockEmail === true,
+    blockSignupIp: body?.blockSignupIp === true,
+  };
+  const needBlock = action === 'delete' && (flags.blockEmail || flags.blockSignupIp);
+  // 删除前采集，避免站点与 Auth 账号消失后拿不到邮箱 / IP。
+  const ctx = needBlock ? await collectDeleteContext(supabase, env, parsed.ids) : null;
+
   const worker = async (uid) => {
     if (uid === adminId) throw new Error(SELF_BLOCK);
     if (action === 'delete') return deleteUserCore(supabase, env, uid);
@@ -49,12 +61,26 @@ export async function batchUsersCore(supabase, env, body, adminId) {
 
   const report = await runBatch(parsed.ids, worker,
     action === 'delete' ? CONCURRENCY.userDelete : CONCURRENCY.userBan);
+
+  let blockRules = null;
+  if (ctx) {
+    const done = report.results.filter(r => r.ok).map(r => r.id);
+    try {
+      const plan = buildDeleteBlockRules(ctx, done, flags, env);
+      blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
+      blockRules.skipped += plan.skipped.length;
+    } catch (err) {
+      blockRules = { written: 0, skipped: 0, errors: [err.message], snapshot: null };
+    }
+    await forgetSignupIps(env, done);
+  }
   return {
     status: 200,
     data: {
       success: report.failed === 0,
       action,
       ...report,
+      ...(blockRules ? { blockRules } : {}),
       duration: action === 'delete' ? undefined : duration,
       note: action === 'ban'
         ? '封禁阻止新登录与令牌刷新；已签发的 access token 会存活至自身过期。'

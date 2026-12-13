@@ -245,11 +245,17 @@
         try { await renderRoute(); } catch (_) { /* GET 也失败时仍保留下面的说明 */ }
         toast('已按最新数据刷新：目标消失即代表删除已完成，请勿重复提交；若仍在请稍后再刷新', 'warn');
     }
+    function reportBlockRules(br) {
+        if (!br) return;
+        if (br.errors && br.errors.length) toast('拦截规则写入失败：' + br.errors[0], 'error');
+        else toast(`拦截规则：写入 ${br.written || 0} 条${br.skipped ? '，跳过 ' + br.skipped + ' 条' : ''}`, 'success');
+    }
     async function afterWrite(fn, successMsg, backTo) {
         try {
             const r = await fn();
             forceRefresh = true;
             toast(successMsg, 'success');
+            reportBlockRules(r && r.blockRules);
             if (backTo) navigate(backTo);
             else await renderRoute();
             return r;
@@ -280,6 +286,7 @@
     let viewToken = 0;
     let pendingConfirm = null;
     let pendingEditorSave = null;
+    let pendingExtraActions = [];
     let pendingBanIds = [];
 
     function parseRoute() {
@@ -373,9 +380,13 @@
         modal.innerHTML = '';
         pendingConfirm = null;
         pendingEditorSave = null;
+        pendingExtraActions = [];
     }
     function confirmAction(cfg) {
         pendingConfirm = cfg.onConfirm;
+        pendingExtraActions = (cfg.extraActions || []).map(a => a.onConfirm);
+        const extras = (cfg.extraActions || []).map((a, i) =>
+            `<button class="gh-btn ${a.danger === false ? '' : 'gh-btn-danger'}" data-action="modal-extra" data-index="${i}">${esc(a.label)}</button>`).join('');
         openModal(
             `<div class="gh-modal-head"><span>${esc(cfg.title || '确认操作')}</span>` +
             `<button class="gh-modal-close" data-action="modal-close"><i class="fas fa-xmark"></i></button></div>` +
@@ -383,6 +394,7 @@
             (cfg.detail ? `<div class="gh-pre">${esc(cfg.detail)}</div>` : '') +
             (cfg.note ? `<p class="gh-note" style="margin-top:10px">${esc(cfg.note)}</p>` : '') + `</div>` +
             `<div class="gh-modal-foot"><button class="gh-btn" data-action="modal-close">取消</button>` +
+            extras +
             `<button class="gh-btn ${cfg.danger === false ? 'gh-btn-primary' : 'gh-btn-danger'}" data-action="modal-confirm">${esc(cfg.confirmText || '确认')}</button></div>`
         );
     }
@@ -513,6 +525,14 @@
         out.succeeded = (a.succeeded || 0) + (b.succeeded || 0);
         out.failed = (a.failed || 0) + (b.failed || 0);
         out.results = (a.results || []).concat(b.results || []);
+        if (a.blockRules || b.blockRules) {
+            const x = a.blockRules || {}, y = b.blockRules || {};
+            out.blockRules = {
+                written: (x.written || 0) + (y.written || 0),
+                skipped: (x.skipped || 0) + (y.skipped || 0),
+                errors: (x.errors || []).concat(y.errors || []),
+            };
+        }
         return out;
     }
     /** 统一执行批量/单项动作：toast + 失败报告 + 清空选择 + 强制刷新 */
@@ -542,6 +562,7 @@
             const succeeded = merged.succeeded != null ? merged.succeeded : (ok ? total : 0);
             const chunkNote = split.chunks.length > 1 ? `（分 ${split.chunks.length} 批执行）` : '';
             toast(`${cfg.title}：成功 ${succeeded}/${total}${chunkNote}${ok ? '' : '（存在失败项）'}`, ok ? 'success' : 'error');
+            reportBlockRules(merged.blockRules);
             if (!ok && merged.results) showBatchResult(cfg.title, merged);
             clearSelection(cfg.scope);
             forceRefresh = true;
@@ -1287,7 +1308,7 @@
                 `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${v}</option>`).join('') +
             `</select></div>` +
             `<div class="gh-field"><label class="gh-label">规则值</label>` +
-            `<input id="blkValue" class="gh-input" maxlength="255" placeholder="1.2.3.4 / 1.2.3.0/24 / example.com" value="${esc(r.value || '')}"></div>` +
+            `<input id="blkValue" class="gh-input" maxlength="255" placeholder="1.2.3.4 / 1.2.3.0/24 / example.com / user@example.com" value="${esc(r.value || '')}"></div>` +
             `<div class="gh-field"><label class="gh-label">模式</label>` +
             `<select id="blkMode" class="gh-select" style="width:100%">` +
             `<option value="observe" ${r.mode !== 'block' ? 'selected' : ''}>观察（只记日志，不拦）</option>` +
@@ -1333,7 +1354,9 @@
                 `<button class="gh-btn gh-btn-sm gh-btn-link" data-action="block-toggle" data-id="${esc(r.id)}">${r.mode === 'block' ? '改为观察' : '改为拦截'}</button>` +
                 `<button class="gh-btn gh-btn-sm gh-btn-link" data-action="block-edit" data-id="${esc(r.id)}">编辑</button>` +
                 `<button class="gh-btn gh-btn-sm gh-btn-link gh-btn-danger" data-action="block-delete" data-id="${esc(r.id)}">删除</button>`;
-            return `<tr><td>${badge(KIND_LABEL[r.kind] || r.kind, 'muted')}</td>` +
+            const kindLabel = r.kind === 'email_domain' && String(r.value || '').includes('@')
+                ? '精确邮箱' : (KIND_LABEL[r.kind] || r.kind);
+            return `<tr><td>${badge(kindLabel, 'muted')}</td>` +
                 `<td class="gh-mono">${esc(r.value)}</td><td>${status}</td>` +
                 `<td class="gh-ellipsis">${esc(r.note) || '—'}</td>` +
                 `<td class="gh-cell-muted gh-nowrap">${fmtDate(r.created_at)}</td>` +
@@ -1460,8 +1483,18 @@
                 confirmAction({
                     title: '批量删除用户',
                     message: `确定删除选中的 ${ids.length} 位用户吗？每位用户的站点文件会先被清理，再删站点记录与 Auth 账号。`,
-                    note: '不可恢复。当前登录的管理员账号会被后端跳过；逐项失败会在报告中列出，不影响其它项。',
+                    note: '不可恢复。当前登录的管理员账号会被后端跳过；逐项失败会在报告中列出，不影响其它项。下面两个按钮会直接生成拦截规则，不经过观察期。',
                     confirmText: '确认批量删除',
+                    extraActions: [
+                        { label: '删除这些用户并将邮箱加入黑名单', onConfirm: () => executeAction({
+                            scope: 'users', path: '/api/admin/batch-users',
+                            body: { action: 'delete', userIds: ids, blockEmail: true }, title: '批量删除并拉黑邮箱',
+                        }) },
+                        { label: '删除这些用户并拦截注册 IP', onConfirm: () => executeAction({
+                            scope: 'users', path: '/api/admin/batch-users',
+                            body: { action: 'delete', userIds: ids, blockSignupIp: true }, title: '批量删除并拦截注册 IP',
+                        }) },
+                    ],
                     onConfirm: () => executeAction({
                         scope: 'users', path: '/api/admin/batch-users',
                         body: { action: 'delete', userIds: ids }, title: '批量删除用户',
@@ -1524,8 +1557,14 @@
                 confirmAction({
                     title: '删除用户',
                     message: `确定删除用户 ${email} 吗？该用户名下 ${count} 个站点的文件会先被清理，随后删除站点记录与 Auth 账号。`,
-                    note: '此操作不可恢复。若 Storage 清理失败，接口会返回 500 并保留账号与记录，可重试。',
+                    note: '此操作不可恢复。若 Storage 清理失败，接口会返回 500 并保留账号与记录，可重试。下面两个按钮会直接生成拦截规则，不经过观察期。',
                     confirmText: '删除用户',
+                    extraActions: [
+                        { label: '删除此用户并将邮箱加入黑名单', onConfirm: () => afterWrite(
+                            () => post('/api/admin/delete-user', { userId: uid, blockEmail: true }), '已删除并拉黑邮箱', 'users') },
+                        { label: '删除此用户并拦截注册 IP', onConfirm: () => afterWrite(
+                            () => post('/api/admin/delete-user', { userId: uid, blockSignupIp: true }), '已删除并拦截注册 IP', 'users') },
+                    ],
                     onConfirm: () => afterWrite(() => post('/api/admin/delete-user', { userId: uid }), '用户已删除', 'users'),
                 });
                 break;
@@ -1781,6 +1820,12 @@
             }
             case 'modal-confirm': {
                 const fn = pendingConfirm;
+                closeModal();
+                if (fn) { try { await fn(); } catch (e) { toast(e.message, 'error'); } }
+                break;
+            }
+            case 'modal-extra': {
+                const fn = pendingExtraActions[Number(ds.index)];
                 closeModal();
                 if (fn) { try { await fn(); } catch (e) { toast(e.message, 'error'); } }
                 break;

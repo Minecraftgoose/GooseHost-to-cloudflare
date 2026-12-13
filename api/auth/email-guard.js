@@ -39,7 +39,12 @@ export async function assertEmailAllowed(request, env, email) {
   });
 
   if (rule.mode === 'block') {
-    return { allowed: false, error: '暂不支持该邮箱域名，请使用真实邮箱' };
+    return {
+      allowed: false,
+      error: String(rule.value || '').includes('@')
+        ? '该邮箱已被列入黑名单，无法再次注册'
+        : '暂不支持该邮箱域名，请使用真实邮箱',
+    };
   }
 
   // observe：只记日志 + 审计，照常放行，方便上线前确认误伤面

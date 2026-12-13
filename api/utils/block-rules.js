@@ -139,12 +139,16 @@ export function parseCidr(value) {
 
 /** 预编译快照，避免每个请求重复解析几百条规则 */
 export function compileSnapshot(snap) {
-  const out = { version: snap?.version || 0, ips: new Map(), cidrs: [], domains: new Map() };
+  const out = { version: snap?.version || 0, ips: new Map(), cidrs: [], domains: new Map(), emails: new Map() };
   for (const r of (snap?.rules || [])) {
     if (r.mode !== 'block' && r.mode !== 'observe') continue;
     if (r.expiresAt && Number(r.expiresAt) <= Date.now()) continue;
     if (r.kind === 'email_domain') {
-      out.domains.set(String(r.value).toLowerCase(), r);
+      // 同一张表同时承载「域名后缀」与「完整邮箱」两种规则：
+      // 值里带 @ 的按精确地址匹配，避免为一个垃圾账号拉黑整个 gmail.com。
+      const v = String(r.value).toLowerCase();
+      if (v.includes('@')) out.emails.set(v, r);
+      else out.domains.set(v, r);
     } else if (r.kind === 'ip') {
       const ip = parseIp(r.value);
       if (ip) out.ips.set(`${ip.bits}:${ip.num}`, r);
@@ -172,9 +176,12 @@ export function matchIp(ip, compiled) {
 
 /** 域名精确 + 子域匹配：rules 里存 evil.com，a.evil.com 也命中 */
 export function matchEmail(email, compiled) {
-  const at = String(email || '').lastIndexOf('@');
+  const full = String(email || '').trim().toLowerCase();
+  const at = full.lastIndexOf('@');
   if (at < 0 || !compiled) return null;
-  const domain = String(email).slice(at + 1).trim().toLowerCase();
+  const exactEmail = compiled.emails?.get(full);
+  if (exactEmail) return exactEmail;
+  const domain = full.slice(at + 1);
   if (!domain) return null;
   const exact = compiled.domains.get(domain);
   if (exact) return exact;
@@ -261,11 +268,23 @@ export function normalizeRule(input) {
   }
   if (!raw || raw.length > 255) return { error: '规则值不能为空且不超过 255 字符' };
 
+  const mode = input?.mode === 'block' ? 'block' : 'observe';
   let value = raw;
+  let exactEmail = false;
   if (kind === 'email_domain') {
-    value = raw.toLowerCase().replace(/^@/, '').replace(/\.$/, '');
-    if (!/^[a-z0-9]([a-z0-9.\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9.\-]*[a-z0-9])?)+$/.test(value)) {
-      return { error: '邮箱域名格式不正确' };
+    // 完整邮箱按精确地址拉黑，域名仍按后缀 + 子域匹配；二者共用同一种 kind，
+    // 不依赖数据库新增枚举值，也不需要跑迁移。
+    if (raw.includes('@')) {
+      value = raw.toLowerCase();
+      exactEmail = true;
+      if (!/^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{1,64}$/.test(value)) {
+        return { error: '邮箱地址格式不正确' };
+      }
+    } else {
+      value = raw.toLowerCase().replace(/^@/, '').replace(/\.$/, '');
+      if (!/^[a-z0-9]([a-z0-9.\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9.\-]*[a-z0-9])?)+$/.test(value)) {
+        return { error: '邮箱域名格式不正确' };
+      }
     }
   } else if (kind === 'ip') {
     if (!parseIp(raw)) return { error: 'IP 地址格式不正确（支持 IPv4 / IPv6）' };
@@ -275,7 +294,6 @@ export function normalizeRule(input) {
     value = raw.toLowerCase();
   }
 
-  const mode = input?.mode === 'block' ? 'block' : 'observe';
   let expiresAt = null;
   if (input?.expiresAt != null && input.expiresAt !== '') {
     const t = new Date(input.expiresAt).getTime();
@@ -287,6 +305,7 @@ export function normalizeRule(input) {
     note: String(input?.note || '').slice(0, 200),
     expiresAt,
     enabled: input?.enabled !== false,
+    exactEmail,
   };
 }
 

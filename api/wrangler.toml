@@ -14,6 +14,9 @@ CORS_EXTRA_ORIGINS = ""
 # 封锁功能的安全白名单：逗号分隔的 IP / CIDR。
 BLOCK_SAFE_IPS = ""
 
+# hCaptcha 站点密钥（公开值，与 Supabase Attack Protection 里的 secret 配对）。
+HCAPTCHA_SITE_KEY = ""
+
 # Storage RPC 每页行数（上限 1000）；项目 db-max-rows 更小时调小。
 STORAGE_RPC_PAGE_SIZE = "1000"
 

@@ -7,6 +7,10 @@
 import { jsonResp } from '../utils/response.js';
 import { requireAdminContext, UUID_RE } from '../utils/admin-data.js';
 import { deleteSiteCore, deleteUserCore } from '../utils/admin-actions.js';
+import {
+  collectDeleteContext, buildDeleteBlockRules, applyDeleteBlockRules,
+} from '../utils/delete-block.js';
+import { forgetSignupIps } from '../utils/signup-ip.js';
 
 const SELF_BLOCK = '不能删除当前登录的管理员账号';
 
@@ -46,10 +50,30 @@ export async function handleAdminDeleteUser(request, env, corsHeaders, fallbackU
   if (!UUID_RE.test(targetUserId)) return jsonResp({ error: '无效的用户ID格式' }, 400, corsHeaders);
   if (targetUserId === adminId) return jsonResp({ error: SELF_BLOCK }, 403, corsHeaders);
 
+  const flags = {
+    blockEmail: body?.blockEmail === true,
+    blockSignupIp: body?.blockSignupIp === true,
+  };
+
   try {
     const { makeSupabase } = await import('../utils/supabase.js');
-    const r = await deleteUserCore(makeSupabase(env), env, targetUserId);
-    return jsonResp({ success: true, userId: targetUserId, ...r }, 200, corsHeaders);
+    const supabase = makeSupabase(env);
+    // 站点记录与 Auth 账号删掉后就查不到邮箱与 IP，必须先采集。
+    const ctx = (flags.blockEmail || flags.blockSignupIp)
+      ? await collectDeleteContext(supabase, env, [targetUserId]) : null;
+    const r = await deleteUserCore(supabase, env, targetUserId);
+    let blockRules = null;
+    if (ctx) {
+      try {
+        const plan = buildDeleteBlockRules(ctx, [targetUserId], flags, env);
+        blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
+        blockRules.skipped += plan.skipped.length;
+      } catch (err) {
+        blockRules = { written: 0, skipped: 0, errors: [err.message], snapshot: null };
+      }
+      await forgetSignupIps(env, [targetUserId]);
+    }
+    return jsonResp({ success: true, userId: targetUserId, ...r, ...(blockRules ? { blockRules } : {}) }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-delete-user] failed:', targetUserId, err.message);
     return jsonResp({ error: err.message, partial: true }, err.status || 500, corsHeaders);

@@ -20,7 +20,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#0a0f0d" />
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link rel="stylesheet" href="style.css?v=20261206c">
+    <link rel="stylesheet" href="style.css?v=20261213b">
     <link rel="stylesheet" href="../theme.css?v=20261209c">
 </head>
 <body>
@@ -61,6 +61,8 @@
                     </div>
                 </div>
 
+                <div class="captcha-box" id="loginCaptcha"></div>
+
                 <button id="loginBtn" class="btn btn-primary" onclick="login()">
                     <i class="fas fa-sign-in-alt"></i> 登录
                 </button>
@@ -93,6 +95,7 @@
                     <label for="forgotEmail">邮箱</label>
                 </div>
             </div>
+            <div class="captcha-box" id="forgotCaptcha"></div>
             <button id="forgotBtn" class="btn btn-primary" onclick="submitForgot()">
                 <i class="fas fa-paper-plane"></i> 发送重置邮件
             </button>
@@ -102,8 +105,9 @@
 
     <script type="module" src="/squircle.js?v=20261207c"></script>
     <!-- 失败原因统一解析：必须排在 app.js 之前 -->
-    <script src="/auth-errors.js?v=20261209a"></script>
-    <script src="app.js?v=20261209a"></script>
+    <script src="/auth-errors.js?v=20261213b"></script>
+    <script src="/hcaptcha.js?v=20261213b"></script>
+    <script src="app.js?v=20261213b"></script>
 <script src="../theme.js?v=20261209c"></script>
 </body>
 </html>

@@ -7,6 +7,8 @@ import { assertEmailAllowed } from './email-guard.js';
 import {
   duplicateEmailMessage, hasDuplicateEmailError, isObfuscatedSignup,
 } from '../utils/signup-guard.js';
+import { recordSignupIp } from '../utils/signup-ip.js';
+import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
 
 export async function handleRegister(request, env, corsHeaders) {
   // Check per-IP registration limit (5 per hour)
@@ -27,6 +29,9 @@ export async function handleRegister(request, env, corsHeaders) {
   try { body = await request.json(); } catch {
     return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
   }
+
+  const cap = requireCaptcha(env, body);
+  if (cap) return jsonResp(cap, 400, corsHeaders);
 
   const email = (body?.email || '').trim().toLowerCase();
   const password = body?.password || '';
@@ -69,7 +74,7 @@ export async function handleRegister(request, env, corsHeaders) {
       'Content-Type': 'application/json',
       apikey: env.SUPABASE_ANON_KEY,
     },
-    body: JSON.stringify({ email, password, data: { nickname, display_name: nickname, full_name: nickname }, redirect_to: 'https://host.goose.gs.cn/login.html' }),
+    body: JSON.stringify({ email, password, data: { nickname, display_name: nickname, full_name: nickname }, redirect_to: 'https://host.goose.gs.cn/login.html', ...captchaMeta(body) }),
   });
   const authData = await authRes.json();
 
@@ -98,6 +103,7 @@ export async function handleRegister(request, env, corsHeaders) {
     const map = await fetchEmailMap(env);
     map[authData.id] = email;
     await saveEmailMap(env, map);
+    await recordSignupIp(request, env, authData.id);
   }
 
   return jsonResp({ success: true }, 200, corsHeaders);

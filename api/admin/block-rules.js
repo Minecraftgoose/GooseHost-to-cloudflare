@@ -14,29 +14,10 @@ import { jsonResp } from '../utils/response.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { requireAdmin, requireWriteAdmin, rpc } from '../utils/admin-data.js';
 import { checkRateLimit } from '../utils/rate-limit.js';
+import { publishSnapshot } from '../utils/block-publish.js';
 import {
-  normalizeRule, hitsSafeList, BLOCK_SNAPSHOT_KEY, peekBlockSnapshot,
+  normalizeRule, hitsSafeList, peekBlockSnapshot,
 } from '../utils/block-rules.js';
-
-
-/**
- * 重新编译快照并写 KV。失败一律抛错让接口返回 5xx：
- * 后台显示「已保存」但线上没生效，比保存失败更危险。
- */
-async function publishSnapshot(supabase, env) {
-  const snap = await rpc(supabase, 'admin_block_snapshot');
-  const payload = {
-    version: Number(snap?.version) || 0,
-    generatedAt: snap?.generatedAt || new Date().toISOString(),
-    rules: Array.isArray(snap?.rules) ? snap.rules : [],
-  };
-  const kv = env?.RATE_LIMIT_KV;
-  if (!kv || typeof kv.put !== 'function') {
-    throw new Error('RATE_LIMIT_KV 未绑定，无法发布封锁规则快照');
-  }
-  await kv.put(BLOCK_SNAPSHOT_KEY, JSON.stringify(payload));
-  return { version: payload.version, ruleCount: payload.rules.length };
-}
 
 async function readBody(request) {
   try { return await request.json(); } catch { return null; }

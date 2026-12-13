@@ -20,7 +20,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#0a0f0d" />
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261213b">
     <link rel="stylesheet" href="../theme.css?v=20261209c">
 </head>
 <body>
@@ -65,6 +65,7 @@
                         <label for="confirmPassword">确认密码</label>
                     </div>
                 </div>
+                <div class="captcha-box" id="registerCaptcha"></div>
                 <button type="submit" id="registerBtn" class="btn btn-primary">
                     <i class="fas fa-user-plus"></i> 注册
                 </button>
@@ -83,8 +84,9 @@
     </div>
 
     <!-- 失败原因统一解析：必须排在 app.js 之前 -->
-    <script src="/auth-errors.js?v=20261209a"></script>
-    <script src="app.js?v=20261209a"></script>
+    <script src="/auth-errors.js?v=20261213b"></script>
+    <script src="/hcaptcha.js?v=20261213b"></script>
+    <script src="app.js?v=20261213b"></script>
 <script src="../theme.js?v=20261209c"></script>
 </body>
 </html>

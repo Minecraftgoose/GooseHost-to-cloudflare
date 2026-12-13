@@ -269,7 +269,7 @@ html[data-theme="light"] .gh-coin-ico { filter: drop-shadow(0 0 1px rgba(120,80,
 .gh-modal-wide { max-width: 820px; }
 .gh-modal-head, .gh-modal-foot { padding: 14px 18px; display: flex; align-items: center; gap: 8px; }
 .gh-modal-head { justify-content: space-between; border-bottom: 1px solid var(--gh-a-border-soft); font-size: 15px; font-weight: 700; }
-.gh-modal-foot { justify-content: flex-end; border-top: 1px solid var(--gh-a-border-soft); }
+.gh-modal-foot { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--gh-a-border-soft); }
 .gh-modal-body { padding: 18px; overflow-y: auto; min-height: 0; }
 .gh-modal-close { border: none; background: none; color: var(--gh-a-muted); font-size: 18px; cursor: pointer; width: 30px; height: 30px; border-radius: var(--gh-r); }
 .gh-modal-close:hover { background: var(--gh-a-surface-2); color: var(--gh-a-text); }
