@@ -77,7 +77,71 @@
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="theme.css?v=20261209c">
+    <link rel="stylesheet" href="theme.css?v=20261213">
+    <style id="gh-motion">
+        /* ===== 动效增强层（不改动任何文案与链接） ===== */
+        #gh-progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:9999;background:linear-gradient(90deg,#02ff8e,#00cc6a);box-shadow:0 0 12px rgba(2,255,142,.7);pointer-events:none;transition:width .08s linear}
+
+        /* 背景漂浮光球
+           原实现是 filter:blur(70px) 的两个大圆，模糊半径在手机上（DPR 2~3）
+           会按像素面积翻几倍重算，是「一打开就发烫」的大头。
+           这里用径向渐变画出同样的柔和光晕，零模糊成本；
+           动画只动 transform，走合成层，不产生逐帧重绘。 */
+        .bg-layer::before,.bg-layer::after{content:"";position:absolute;border-radius:50%;pointer-events:none;will-change:transform}
+        .bg-layer::before{width:520px;height:520px;top:4%;left:-6%;background:radial-gradient(circle at 50% 50%,rgba(2,255,142,.16),rgba(2,255,142,.05) 45%,rgba(2,255,142,0) 72%);animation:gh-float-a 22s ease-in-out infinite alternate}
+        .bg-layer::after{width:480px;height:480px;bottom:6%;right:-6%;background:radial-gradient(circle at 50% 50%,rgba(124,94,255,.16),rgba(124,94,255,.05) 45%,rgba(124,94,255,0) 72%);animation:gh-float-b 26s ease-in-out infinite alternate}
+        @keyframes gh-float-a{from{transform:translate3d(0,0,0)}to{transform:translate3d(48px,32px,0)}}
+        @keyframes gh-float-b{from{transform:translate3d(0,0,0)}to{transform:translate3d(-40px,-26px,0)}}
+
+        /* Hero 标志浮动 + 呼吸
+           注意：drop-shadow 这类 filter 是「每帧绘制时」计算的，挂在一个正在
+           做 transform 动画的图上，等于每帧都要重新模糊一次。这里把绿色光晕
+           换成静态的径向渐变伪元素（父级不动，只栅格化一次），
+           浮动仍然只动 transform，走合成层。 */
+        .hero-logo{position:relative}
+        .hero-logo::before{content:"";position:absolute;left:50%;top:2.1rem;width:340px;height:200px;transform:translate(-50%,-50%);background:radial-gradient(ellipse at center,rgba(2,255,142,.20),rgba(2,255,142,.06) 45%,rgba(2,255,142,0) 72%);pointer-events:none;z-index:-1}
+        .hero-logo img{position:relative;animation:gh-logo-float 6s ease-in-out infinite;will-change:transform}
+        @keyframes gh-logo-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+        .hero-brand{animation:gh-pulse 4s ease-in-out infinite}
+        @keyframes gh-pulse{0%,100%{opacity:.72}50%{opacity:1}}
+        .hero-sub .hl{text-shadow:0 0 16px rgba(2,255,142,.25)}
+
+        /* 按钮：悬浮抬升 + 扫光 */
+        .btn-explore,.btn-api{position:relative;overflow:hidden;transition:transform .2s ease,box-shadow .25s,filter .25s,background .25s,color .25s,border-color .25s}
+        .btn-explore:hover,.btn-api:hover{transform:translateY(-3px)}
+        .btn-explore::after,.btn-api::after{content:"";position:absolute;top:0;left:-75%;width:50%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);transition:left .6s ease;pointer-events:none}
+        .btn-explore:hover::after,.btn-api:hover::after{left:130%}
+
+        /* URL 对比条 */
+        .url-compare .url-arrow{animation:gh-nudge 2.4s ease-in-out infinite}
+        @keyframes gh-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
+        /* 原来是 text-shadow 呼吸：文字模糊每帧重绘，改成 opacity 呼吸（合成层） */
+        .url-compare .url-new{animation:gh-newglow 4.2s ease-in-out infinite}
+        @keyframes gh-newglow{0%,100%{opacity:.85}50%{opacity:1}}
+
+        /* 玻璃卡片：跟随鼠标聚光 + 抬升 */
+        .glass-card{position:relative;overflow:hidden}
+        .glass-card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),rgba(2,255,142,.10),transparent 60%);opacity:0;transition:opacity .3s;pointer-events:none;z-index:0}
+        .glass-card:hover::before{opacity:1}
+        .glass-card>*{position:relative;z-index:1}
+        .feature-card,.compare-card{transition:translate .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,border-color .3s}
+        .feature-card:hover,.compare-card:hover{translate:0 -6px;box-shadow:0 12px 32px rgba(2,255,142,.12)}
+
+        /* 鸣谢 Logo */
+        .thanks-logo{transition:transform .3s,filter .3s}
+        .thanks-logo:hover{transform:translateY(-5px) scale(1.04);filter:drop-shadow(0 6px 16px rgba(0,0,0,.3))}
+
+        /* 返回顶部 */
+        #gh-top{position:fixed;right:18px;bottom:72px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(2,255,142,.35);background:rgba(10,20,15,.92);color:#02ff8e;font-size:20px;cursor:pointer;display:grid;place-items:center;opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .3s,transform .3s,background .3s,box-shadow .3s;z-index:9998}
+        #gh-top.show{opacity:1;transform:none;pointer-events:auto}
+        #gh-top:hover{background:rgba(2,255,142,.16);box-shadow:0 0 20px rgba(2,255,142,.25)}
+
+        /* 无障碍 / 省电：系统开启「减少动态效果」时全部停掉常驻动画 */
+        @media(prefers-reduced-motion:reduce){.bg-layer::before,.bg-layer::after,.hero-logo img,.hero-brand,.url-compare .url-arrow,.url-compare .url-new{animation:none!important}.btn-explore,.btn-api,.feature-card,.compare-card,.thanks-logo{transition:none!important}}
+
+        /* 标签页在后台时停掉所有常驻动画：不再空转绘制，回来立刻继续 */
+        html.gh-page-hidden *,html.gh-page-hidden *::before,html.gh-page-hidden *::after{animation-play-state:paused!important}
+    </style>
 </head>
 <body class="splash-active">
     <div class="sr-only">GooseHost - 静态网站托管</div>
@@ -205,7 +269,11 @@
                 <p>一分钟上手，看看怎么玩</p>
             </div>
             <div class="glass-card reveal scale" style="padding:0.8rem; animation-delay:2.3s">
-                <iframe src="https://player.bilibili.com/player.html?isOutside=true&aid=116836213461377&bvid=BV1ivKo6TEvv&cid=39518930511&p=1&autoplay=1&muted=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true" allow="autoplay" class="tutorial-frame"></iframe>
+                <!-- 播放器改为「靠近视口才加载」，首屏不再拉 bilibili 播放器和视频解码 -->
+                <iframe class="tutorial-frame" title="GooseHost 使用教程"
+                    data-src="https://player.bilibili.com/player.html?isOutside=true&aid=116836213461377&bvid=BV1ivKo6TEvv&cid=39518930511&p=1&autoplay=1&muted=1"
+                    scrolling="no" frameborder="0" framespacing="0"
+                    allow="autoplay; fullscreen" loading="lazy"></iframe>
             </div>
         </section>
 
@@ -281,9 +349,9 @@
                             <i class="fas fa-arrow-right"></i>
                             这是比较详细的教程视频：
                         </div>
-                        <iframe class="faq-video"
-                            src="https://player.bilibili.com/player.html?isOutside=true&bvid=BV1nRKD6FEeX&high_quality=1&danmaku=0&muted=1&autoplay=0"
-                            border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
+                        <iframe class="faq-video" title="GooseHost 详细教程"
+                            data-src="https://player.bilibili.com/player.html?isOutside=true&bvid=BV1nRKD6FEeX&high_quality=1&danmaku=0&muted=1&autoplay=0"
+                            frameborder="0" framespacing="0" allowfullscreen="true" loading="lazy"></iframe>
                     </div>
                 </div>
 
@@ -353,5 +421,85 @@
 <script type="module" src="/squircle.js?v=20261207c"></script>
 <script src="app.js"></script>
 <script src="theme.js?v=20261209c"></script>
+<script>
+(function(){
+    /* 滚动进度条 + 返回顶部 */
+    var bar=document.createElement('div');bar.id='gh-progress';document.body.insertBefore(bar,document.body.firstChild);
+    var top=document.createElement('button');top.id='gh-top';top.type='button';top.setAttribute('aria-label','返回顶部');top.textContent='\u2191';document.body.appendChild(top);
+    var ticking=false;
+    function onScroll(){
+        if(ticking)return;ticking=true;
+        requestAnimationFrame(function(){
+            var h=document.documentElement.scrollHeight-window.innerHeight;
+            bar.style.width=(h>0?window.scrollY/h*100:0)+'%';
+            top.classList.toggle('show',window.scrollY>400);
+            ticking=false;
+        });
+    }
+    window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+    top.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+
+    /* 玻璃卡片聚光：跟随鼠标 */
+    document.querySelectorAll('.glass-card').forEach(function(card){
+        card.addEventListener('pointermove',function(e){
+            var r=card.getBoundingClientRect();
+            card.style.setProperty('--mx',(e.clientX-r.left)+'px');
+            card.style.setProperty('--my',(e.clientY-r.top)+'px');
+        });
+    });
+
+    /* 标签页切到后台时暂停常驻动画，避免后台空转占 CPU */
+    function syncHidden(){
+        document.documentElement.classList.toggle('gh-page-hidden', document.hidden);
+    }
+    document.addEventListener('visibilitychange', syncHidden);
+    syncHidden();
+
+    /* 视频播放器按需加载：
+       1) 教程视频靠近视口 400px 内才注入 src；
+       2) FAQ 视频要等用户真的展开那一项才加载。
+       首屏因此完全不请求 bilibili 播放器、也不做视频解码。 */
+    (function lazyEmbeds(){
+        var embeds = Array.prototype.slice.call(document.querySelectorAll('iframe[data-src]'));
+        if (!embeds.length) return;
+        function load(f){
+            if (f.getAttribute('src') !== null) return;
+            if (f.dataset.src) f.src = f.dataset.src;
+        }
+        var faqEmbed = document.querySelector('.faq-answer iframe[data-src]');
+        var near = embeds.filter(function(f){ return f !== faqEmbed; });
+
+        if (!('IntersectionObserver' in window)) {
+            near.forEach(load);
+        } else {
+            var io = new IntersectionObserver(function(entries){
+                entries.forEach(function(e){
+                    if (!e.isIntersecting) return;
+                    load(e.target);
+                    io.unobserve(e.target);
+                });
+            }, { rootMargin: '400px 0px' });
+            near.forEach(function(f){ io.observe(f); });
+        }
+
+        if (faqEmbed) {
+            var item = faqEmbed.closest ? faqEmbed.closest('.faq-item') : null;
+            var q = item && item.querySelector('.faq-question');
+            if (q) {
+                var fired = false;
+                var onOpen = function(){
+                    if (fired) return;
+                    fired = true;
+                    setTimeout(function(){ load(faqEmbed); }, 450);   // 等展开动画起来再加载
+                };
+                q.addEventListener('click', onOpen);
+                q.addEventListener('keydown', function(e){
+                    if (e.key === 'Enter' || e.key === ' ') onOpen();
+                });
+            }
+        }
+    })();
+})();
+</script>
 </body>
 </html>

@@ -541,7 +541,9 @@
             stroke-linejoin: round;
             stroke-dasharray: 300;
             stroke-dashoffset: 300;
-            animation: infinity-draw 1.2s ease-in-out infinite;
+            /* 开屏只播两轮（总时长 ≤2.4s，与淡出时间对齐），
+               避免元素被慢资源拖住时无限跑 SVG 描边动画 */
+            animation: infinity-draw 1.2s ease-in-out 2;
         }
         @keyframes infinity-draw {
             0% { stroke-dashoffset: 300; }

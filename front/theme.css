@@ -40,8 +40,9 @@ html[data-theme="dark"] {
     color: #57606a;
     font-size: 15px;
     cursor: pointer;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    /* 原先这里叠了 backdrop-filter:blur(10px)。它固定在右下角、背后又是常驻
+       漂浮的背景光，等于每帧都要重新截取+模糊一次底图，纯耗 GPU；
+       按钮只有 38px，去掉模糊肉眼几乎看不出差别。 */
     transition: background .2s, color .2s, border-color .2s, transform .15s;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
 }

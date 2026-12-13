@@ -58,11 +58,17 @@
     (function() {
         var splash = document.getElementById('splashScreen');
         if (!splash) return;
+        var done = false;
         function removeSplash() {
+            if (done) return;
+            done = true;
             setTimeout(function() {
                 if (splash.parentNode) splash.parentNode.removeChild(splash);
             }, 500);
         }
+        // load 事件会被外部 iframe / 慢资源拖住，开屏层于是一直留在 DOM 里空转；
+        // 这里加一个硬上限，最多 1.8s 就撤掉，不再等 load。
+        setTimeout(removeSplash, 1800);
         if (document.readyState === 'complete') {
             removeSplash();
         } else {
