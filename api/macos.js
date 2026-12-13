@@ -3,7 +3,7 @@ import { jsonResp } from './utils/response.js';
 import { makeSupabase } from './utils/supabase.js';
 import { checkRateLimit } from './utils/rate-limit.js';
 
-const MACOS_API = 'https://dev.macos.goose.gs.cn';
+const MACOS_API = 'https://dev.macos.goose.cc.cd';
 
 function siteUrl(site) {
   const prefix = site.type === 'md' ? '/md/' : (site.type === 'project' ? '/p/' : '/s/');
