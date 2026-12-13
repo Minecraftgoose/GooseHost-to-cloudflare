@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html data-page="icons" lang="zh-CN">
+<head>
+    <script>(function(){try{var m=localStorage.getItem('gh-theme');var d=m==='dark'||((!m||m==='system')&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m||'system');r.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#050a07">
+
+    <meta name="description" content="GooseHost 品牌资源：Logo、全套应用图标（favicon / iOS / PWA / 社交头像）与 OG 分享图的下载地址、规格说明和使用规范。">
+    <meta name="robots" content="index, follow">
+    <title>图标与品牌资源 - GooseHost</title>
+
+    <meta property="og:title" content="图标与品牌资源 - GooseHost" />
+    <meta property="og:description" content="Logo、全套应用图标与 OG 分享图，含规格、下载地址和使用规范。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://host.goose.cc.cd/icons/" />
+    <meta property="og:site_name" content="GooseHost" />
+    <meta property="og:image" content="https://host.goose.cc.cd/og/goosehost-brand-dark.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1304" />
+    <meta property="og:image:height" content="320" />
+    <meta property="og:image:alt" content="GooseHost 品牌标识，深色背景配绿色字标" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://host.goose.cc.cd/og/goosehost-brand-dark.png" />
+
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="icon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="icon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-180x180.png" />
+
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        /* ===== 页面配色（跟随全站主题变量自行反色） ===== */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html[data-page="icons"] {
+            --bg: #050a07;
+            --card: #101c16;
+            --card-2: #0b1510;
+            --fg: #eaf7f0;
+            --fg-2: rgba(234, 247, 240, 0.68);
+            --fg-3: rgba(234, 247, 240, 0.42);
+            --border: rgba(255, 255, 255, 0.09);
+            --border-2: rgba(255, 255, 255, 0.18);
+            --accent: #02ff8e;
+            --accent-ink: #001a0d;
+            --accent-soft: rgba(2, 255, 142, 0.12);
+            --code-bg: #0b1510;
+            --checker: #16241c;
+            background: var(--bg);
+        }
+        html[data-page="icons"][data-theme="light"] {
+            --bg: #f1f6f3;
+            --card: #ffffff;
+            --card-2: #f6faf8;
+            --fg: #14251c;
+            --fg-2: #41564b;
+            --fg-3: #6b8076;
+            --border: rgba(0, 0, 0, 0.10);
+            --border-2: rgba(0, 0, 0, 0.20);
+            --accent: #00a854;
+            --accent-ink: #ffffff;
+            --accent-soft: rgba(0, 168, 84, 0.12);
+            --code-bg: #f0f5f2;
+            --checker: #e6ede9;
+        }
+
+        html[data-page="icons"] body {
+            font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.65;
+            color: var(--fg);
+            background: var(--bg);
+            background-image: radial-gradient(720px 340px at 8% -8%, var(--accent-soft), transparent 70%);
+            background-repeat: no-repeat;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        a { color: var(--accent); text-decoration: none; }
+        code { font-family: 'Cascadia Code', 'Fira Code', Consolas, 'Liberation Mono', monospace; font-size: 12px; }
+
+        /* ===== 顶栏 ===== */
+        .header {
+            position: sticky; top: 0; z-index: 50;
+            height: 60px; padding: 0 24px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            background: var(--bg);
+            border-bottom: 1px solid var(--border);
+        }
+        .header-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+        .header-brand img { height: 26px; width: auto; display: block; }
+        html[data-theme="light"] .header-brand img { filter: brightness(0.35) saturate(1.6); }
+        .header-nav { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+        .header-nav::-webkit-scrollbar { display: none; }
+        .header-link {
+            color: var(--fg-2); text-decoration: none; white-space: nowrap;
+            font-size: 13px; font-weight: 500; padding: 6px 11px; border-radius: 999px;
+            transition: background 0.2s, color 0.2s;
+        }
+        .header-link:hover { color: var(--fg); background: var(--card-2); }
+        .header-link.active { color: var(--accent); background: var(--accent-soft); }
+        .header-link i { margin-right: 4px; }
+
+        /* ===== 版心 ===== */
+        .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+        /* ===== Hero ===== */
+        .hero { padding: 56px 0 30px; }
+        .eyebrow {
+            display: inline-flex; align-items: center; gap: 7px;
+            font-size: 11px; font-weight: 700; letter-spacing: 0.16em;
+            color: var(--accent); background: var(--accent-soft);
+            border: 1px solid var(--border-2); border-radius: 999px;
+            padding: 4px 12px 4px 10px;
+        }
+        .hero h1 {
+            font-size: clamp(1.9rem, 4.6vw, 2.7rem);
+            font-weight: 800; line-height: 1.2; letter-spacing: -0.02em;
+            margin: 16px 0 12px;
+        }
+        .hero .lead { max-width: 620px; color: var(--fg-2); font-size: 14.5px; }
+        .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+        .chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 7px 14px; border-radius: 999px;
+            border: 1px solid var(--border-2); background: var(--card);
+            color: var(--fg); font-size: 12.5px; font-weight: 500;
+            transition: border-color 0.2s, background 0.2s, transform 0.2s;
+        }
+        .chip:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+
+        /* ===== 分区 ===== */
+        .block { padding: 38px 0; border-top: 1px solid var(--border); scroll-margin-top: 76px; }
+        .block-head { margin-bottom: 20px; }
+        .block-head h2 { font-size: 1.18rem; font-weight: 800; letter-spacing: 0.01em; }
+        .block-head h2 i { color: var(--accent); margin-right: 8px; font-size: 0.95em; }
+        .block-head p { color: var(--fg-2); font-size: 13px; margin-top: 6px; }
+
+        /* ===== Logo ===== */
+        .logo-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .logo-swatch {
+            border: 1px solid var(--border); border-radius: 18px;
+            min-height: 132px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 12px; padding: 22px 18px; position: relative;
+        }
+        .logo-swatch.dark { background: #0a0f0d; }
+        .logo-swatch.light { background: #ffffff; border-color: rgba(0, 0, 0, 0.12); }
+        .logo-swatch img { width: min(260px, 100%); height: auto; display: block; }
+        .logo-swatch span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+        .logo-swatch.dark span { color: rgba(255, 255, 255, 0.42); }
+        .logo-swatch.light span { color: rgba(0, 0, 0, 0.42); }
+
+        .meta-row {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+            margin-top: 14px; font-size: 12.5px; color: var(--fg-2);
+        }
+        .tag {
+            display: inline-block; font-size: 11px; font-weight: 600; line-height: 1;
+            padding: 4px 8px; border-radius: 999px;
+            color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border-2);
+        }
+        .btn {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+            background: var(--accent); color: var(--accent-ink);
+            border: 1px solid transparent; cursor: pointer;
+            transition: filter 0.2s, transform 0.2s;
+        }
+        .btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+        .btn.ghost {
+            background: var(--card); color: var(--fg);
+            border-color: var(--border-2);
+        }
+        .btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+        .btn i { font-size: 12px; }
+
+        .note {
+            margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+            background: var(--card-2); border: 1px solid var(--border);
+            color: var(--fg-2); font-size: 12.5px;
+        }
+        .note i { color: var(--accent); margin-right: 6px; }
+        .note strong { color: var(--fg); font-weight: 600; }
+
+        /* ===== 图标网格 ===== */
+        .asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(198px, 1fr)); gap: 12px; }
+        .asset {
+            display: flex; flex-direction: column; gap: 10px;
+            padding: 12px; border-radius: 16px;
+            background: var(--card); border: 1px solid var(--border);
+            color: inherit; transition: border-color 0.2s, transform 0.2s, box-shadow 0.25s;
+        }
+        .asset:hover {
+            border-color: var(--border-2); transform: translateY(-2px);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+        }
+        .thumb {
+            height: 92px; border-radius: 12px; display: grid; place-items: center;
+            background: var(--card-2); border: 1px solid var(--border);
+            background-image:
+                linear-gradient(45deg, var(--checker) 25%, transparent 25%),
+                linear-gradient(-45deg, var(--checker) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, var(--checker) 75%),
+                linear-gradient(-45deg, transparent 75%, var(--checker) 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+            background-color: var(--card-2);
+            opacity: 1;
+        }
+        .thumb img { max-width: 60px; max-height: 60px; width: auto; height: auto; display: block; }
+        .thumb img.pixel { image-rendering: pixelated; }
+        .asset-name { font-size: 11.5px; color: var(--fg); overflow-wrap: anywhere; font-family: 'Cascadia Code', Consolas, monospace; }
+        .asset-sub { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--fg-3); }
+        .asset-sub .tag { font-size: 10px; padding: 3px 7px; }
+
+        /* ===== OG 分享图 ===== */
+        .og-list { display: grid; gap: 14px; }
+        .og-item {
+            display: grid; grid-template-columns: 1fr; gap: 10px;
+            padding: 12px; border-radius: 16px;
+            background: var(--card); border: 1px solid var(--border);
+        }
+        .og-shot {
+            width: 100%; aspect-ratio: 1304 / 320; border-radius: 10px; overflow: hidden;
+            border: 1px solid var(--border); background: var(--card-2);
+        }
+        .og-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .og-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 12px; color: var(--fg-2); }
+        .og-info .name { color: var(--fg); font-family: 'Cascadia Code', Consolas, monospace; font-size: 12px; }
+        .og-item .btn { margin-left: auto; }
+
+        /* ===== 代码块 ===== */
+        .code {
+            position: relative; margin-top: 14px;
+            border-radius: 12px; border: 1px solid var(--border); background: var(--code-bg);
+        }
+        .code pre { padding: 14px 16px; overflow-x: auto; }
+        .code code { display: block; white-space: pre; color: var(--fg-2); line-height: 1.7; }
+        .copy {
+            position: absolute; top: 8px; right: 8px;
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 11px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+            background: var(--card); border: 1px solid var(--border-2); color: var(--fg-2);
+            transition: color 0.2s, border-color 0.2s;
+        }
+        .copy:hover { color: var(--accent); border-color: var(--accent); }
+        .copy.done { color: var(--accent); border-color: var(--accent); }
+
+        /* ===== 表格 ===== */
+        .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+        tr:last-child td { border-bottom: none; }
+        th { color: var(--fg-3); font-weight: 600; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+        td { color: var(--fg-2); }
+        td:first-child { color: var(--fg); white-space: nowrap; }
+        td code { color: var(--accent); }
+
+        /* ===== 规范 ===== */
+        .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .rule {
+            display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px;
+            background: var(--card); border: 1px solid var(--border); font-size: 12.5px; color: var(--fg-2);
+        }
+        .rule i { margin-top: 3px; font-size: 12px; }
+        .rule.do i { color: var(--accent); }
+        .rule.dont i { color: #ff6b6b; }
+        .rule b { color: var(--fg); font-weight: 600; }
+
+        /* ===== 页脚 ===== */
+        .footer {
+            margin-top: 12px; padding: 26px 0 90px;
+            border-top: 1px solid var(--border);
+            color: var(--fg-3); font-size: 12px;
+        }
+        .footer a { color: var(--fg-2); }
+        .footer a:hover { color: var(--accent); }
+        .footer .sep { margin: 0 6px; opacity: 0.5; }
+
+        @media (max-width: 720px) {
+            .header { height: 54px; padding: 0 14px; }
+            .header-link { font-size: 12px; padding: 5px 9px; }
+            .wrap { padding: 0 16px; }
+            .hero { padding: 36px 0 22px; }
+            .hero .lead { font-size: 13.5px; }
+            .block { padding: 30px 0; }
+            .logo-panel { grid-template-columns: 1fr; }
+            .logo-swatch { min-height: 112px; }
+            .rules { grid-template-columns: 1fr; }
+            .asset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+            .thumb { height: 78px; }
+            .footer { padding-bottom: 74px; }
+        }
+    </style>
+    <link rel="stylesheet" href="../theme.css?v=20261213">
+</head>
+<body>
+    <header class="header">
+        <a class="header-brand" href="../index.html">
+            <img src="../logo.svg" alt="GooseHost">
+        </a>
+        <nav class="header-nav">
+            <a class="header-link" href="../docs/index.html?doc=guide">使用手册</a>
+            <a class="header-link" href="../api-docs/index.html">API 文档</a>
+            <a class="header-link" href="../changelog/index.html">更新日志</a>
+            <a class="header-link active" href="./" aria-current="page">图标资源</a>
+            <a class="header-link" href="../index.html"><i class="fas fa-arrow-left"></i>首页</a>
+        </nav>
+    </header>
+
+    <main class="wrap">
+        <section class="hero">
+            <span class="eyebrow"><i class="fas fa-swatchbook"></i> BRAND ASSETS</span>
+            <h1>图标与品牌资源</h1>
+            <p class="lead">Logo、应用图标、OG 分享图，规格和下载都在这一页。</p>
+            <div class="hero-actions">
+                <a class="chip" href="#logo"><i class="fas fa-font"></i> Logo</a>
+                <a class="chip" href="#icons"><i class="fas fa-icons"></i> 应用图标</a>
+                <a class="chip" href="#og"><i class="fas fa-image"></i> OG 分享图</a>
+                <a class="chip" href="#rules"><i class="fas fa-scale-balanced"></i> 使用规范</a>
+            </div>
+        </section>
+
+        <!-- ===== Logo ===== -->
+        <section class="block" id="logo">
+            <div class="block-head">
+                <h2><i class="fas fa-font"></i>Logo / 字标</h2>
+                <p>矢量字标，任意尺寸不失真。</p>
+            </div>
+
+            <div class="logo-panel">
+                <div class="logo-swatch dark">
+                    <img src="../logo.svg" alt="GooseHost 字标（深色背景）">
+                    <span>深色底预览</span>
+                </div>
+                <div class="logo-swatch light">
+                    <img src="../logo.svg" alt="GooseHost 字标（浅色背景）" style="filter:brightness(.28) saturate(1.5)">
+                    <span>浅色底预览</span>
+                </div>
+            </div>
+
+            <div class="meta-row">
+                <span class="tag">SVG</span>
+                <span>478.57 × 112</span>
+                <span class="sep">·</span>
+                <span>7.0 KB</span>
+                <span class="sep">·</span>
+                <span>填充色 <code>#02ff8e</code></span>
+                <a class="btn ghost" href="../logo.svg" download="goosehost-logo.svg"><i class="fas fa-download"></i>下载 logo.svg</a>
+            </div>
+
+            <div class="note">
+                <i class="fas fa-circle-info"></i>
+                绿字标在浅底上对比度偏低，浅色背景请用 <code>og/goosehost-brand-light.png</code>。
+            </div>
+
+            <div class="code">
+                <button class="copy" type="button" data-copy="#code-logo"><i class="fas fa-copy"></i>复制</button>
+                <pre><code id="code-logo">&lt;img src="/logo.svg" alt="GooseHost" height="32"&gt;</code></pre>
+            </div>
+        </section>
+
+        <!-- ===== 应用图标 ===== -->
+        <section class="block" id="icons">
+            <div class="block-head">
+                <h2><i class="fas fa-icons"></i>应用图标</h2>
+                <p>16px–1024px 全套 PNG，外加 ICO 与社交头像。</p>
+            </div>
+
+            <div class="asset-grid">
+                <a class="asset" href="favicon.ico" download>
+                    <div class="thumb"><img class="pixel" src="favicon.ico" alt="GooseHost favicon" style="width:32px;height:32px"></div>
+                    <div class="asset-name">favicon.ico</div>
+                    <div class="asset-sub"><span>ICO · 7.6 KB</span><span class="tag">标签页</span></div>
+                </a>
+                <a class="asset" href="icon-16x16.png" download>
+                    <div class="thumb"><img class="pixel" src="icon-16x16.png" alt="16×16 图标" style="width:32px;height:32px"></div>
+                    <div class="asset-name">icon-16x16.png</div>
+                    <div class="asset-sub"><span>16 × 16 · 793 B</span><span class="tag">标签页</span></div>
+                </a>
+                <a class="asset" href="icon-32x32.png" download>
+                    <div class="thumb"><img class="pixel" src="icon-32x32.png" alt="32×32 图标" style="width:44px;height:44px"></div>
+                    <div class="asset-name">icon-32x32.png</div>
+                    <div class="asset-sub"><span>32 × 32 · 2.3 KB</span><span class="tag">标签页</span></div>
+                </a>
+                <a class="asset" href="icon-48x48.png" download>
+                    <div class="thumb"><img src="icon-48x48.png" alt="48×48 图标" style="width:48px;height:48px"></div>
+                    <div class="asset-name">icon-48x48.png</div>
+                    <div class="asset-sub"><span>48 × 48 · 4.5 KB</span><span class="tag">桌面</span></div>
+                </a>
+                <a class="asset" href="icon-64x64.png" download>
+                    <div class="thumb"><img src="icon-64x64.png" alt="64×64 图标" style="width:56px;height:56px"></div>
+                    <div class="asset-name">icon-64x64.png</div>
+                    <div class="asset-sub"><span>64 × 64 · 7.0 KB</span><span class="tag">桌面</span></div>
+                </a>
+                <a class="asset" href="icon-128x128.png" download>
+                    <div class="thumb"><img src="icon-128x128.png" alt="128×128 图标" style="width:56px;height:56px"></div>
+                    <div class="asset-name">icon-128x128.png</div>
+                    <div class="asset-sub"><span>128 × 128 · 22 KB</span><span class="tag">书签</span></div>
+                </a>
+                <a class="asset" href="icon-180x180.png" download>
+                    <div class="thumb"><img src="icon-180x180.png" alt="180×180 图标" style="width:56px;height:56px"></div>
+                    <div class="asset-name">icon-180x180.png</div>
+                    <div class="asset-sub"><span>180 × 180 · 38 KB</span><span class="tag">iOS</span></div>
+                </a>
+                <a class="asset" href="icon-192x192.png" download>
+                    <div class="thumb"><img src="icon-192x192.png" alt="192×192 图标" style="width:56px;height:56px"></div>
+                    <div class="asset-name">icon-192x192.png</div>
+                    <div class="asset-sub"><span>192 × 192 · 43 KB</span><span class="tag">PWA</span></div>
+                </a>
+                <a class="asset" href="icon-256x256.png" download>
+                    <div class="thumb"><img src="icon-256x256.png" alt="256×256 图标" style="width:56px;height:56px" loading="lazy" decoding="async"></div>
+                    <div class="asset-name">icon-256x256.png</div>
+                    <div class="asset-sub"><span>256 × 256 · 70 KB</span><span class="tag">高清</span></div>
+                </a>
+                <a class="asset" href="icon-512x512.png" download>
+                    <div class="thumb"><img src="icon-512x512.png" alt="512×512 图标" style="width:56px;height:56px" loading="lazy" decoding="async"></div>
+                    <div class="asset-name">icon-512x512.png</div>
+                    <div class="asset-sub"><span>512 × 512 · 238 KB</span><span class="tag">PWA</span></div>
+                </a>
+                <a class="asset" href="icon-1024x1024.png" download>
+                    <div class="thumb"><img src="icon-1024x1024.png" alt="1024×1024 图标" style="width:56px;height:56px" loading="lazy" decoding="async"></div>
+                    <div class="asset-name">icon-1024x1024.png</div>
+                    <div class="asset-sub"><span>1024 × 1024 · 646 KB</span><span class="tag">源图</span></div>
+                </a>
+                <a class="asset" href="social-avatar-500x500.png" download>
+                    <div class="thumb"><img src="social-avatar-500x500.png" alt="500×500 社交头像" style="width:56px;height:56px" loading="lazy" decoding="async"></div>
+                    <div class="asset-name">social-avatar-500x500.png</div>
+                    <div class="asset-sub"><span>500 × 500 · 227 KB</span><span class="tag">头像</span></div>
+                </a>
+            </div>
+
+            <div class="block-head" style="margin:24px 0 12px">
+                <h2 style="font-size:0.98rem"><i class="fas fa-list-check"></i>该用哪一份</h2>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>场景</th><th>文件</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>浏览器标签页</td><td><code>favicon.ico</code> + <code>icon-16x16.png</code> / <code>icon-32x32.png</code></td></tr>
+                        <tr><td>iOS 添加到主屏</td><td><code>icon-180x180.png</code>（<code>apple-touch-icon</code>）</td></tr>
+                        <tr><td>PWA / Android 主屏</td><td><code>icon-192x192.png</code>、<code>icon-512x512.png</code>（manifest 中声明 <code>maskable</code>）</td></tr>
+                        <tr><td>Windows 快捷方式 / 书签</td><td><code>icon-48x48.png</code>、<code>icon-64x64.png</code>、<code>icon-128x128.png</code></td></tr>
+                        <tr><td>应用商店 / 宣传物料</td><td><code>icon-512x512.png</code>、<code>icon-1024x1024.png</code></td></tr>
+                        <tr><td>社交平台头像</td><td><code>social-avatar-500x500.png</code></td></tr>
+                        <tr><td>页面上的品牌字标</td><td><code>/logo.svg</code></td></tr>
+                        <tr><td>分享卡片 <code>og:image</code></td><td><code>/og/goosehost-brand-dark.png</code></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="code">
+                <button class="copy" type="button" data-copy="#code-favicon"><i class="fas fa-copy"></i>复制</button>
+                <pre><code id="code-favicon">&lt;link rel="icon" type="image/x-icon" href="/icons/favicon.ico"&gt;
+&lt;link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32x32.png"&gt;
+&lt;link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16x16.png"&gt;
+&lt;link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png"&gt;</code></pre>
+            </div>
+
+            <div class="note">
+                <i class="fas fa-shield-halved"></i>
+                四周已留安全边距，可直接当 <code>maskable</code> 用。
+            </div>
+        </section>
+
+        <!-- ===== OG 分享图 ===== -->
+        <section class="block" id="og">
+            <div class="block-head">
+                <h2><i class="fas fa-image"></i>OG 分享图</h2>
+                <p>分享横幅，统一 1304 × 320（约 4:1）。</p>
+            </div>
+
+            <div class="og-list">
+                <div class="og-item">
+                    <div class="og-shot"><img src="../og/goosehost-brand-dark.png" alt="深色版 OG 分享图" loading="lazy" decoding="async"></div>
+                    <div class="og-info">
+                        <span class="name">goosehost-brand-dark.png</span>
+                        <span class="tag">推荐</span>
+                        <span>1304 × 320 · 109 KB · 深色底 + 绿色字标</span>
+                        <a class="btn ghost" href="../og/goosehost-brand-dark.png" download="goosehost-brand-dark.png"><i class="fas fa-download"></i>下载</a>
+                    </div>
+                </div>
+
+                <div class="og-item">
+                    <div class="og-shot"><img src="../og/goosehost-brand-light.png" alt="浅色版 OG 分享图" loading="lazy" decoding="async"></div>
+                    <div class="og-info">
+                        <span class="name">goosehost-brand-light.png</span>
+                        <span>1304 × 320 · 113 KB · 浅色底 + 深色字标</span>
+                        <a class="btn ghost" href="../og/goosehost-brand-light.png" download="goosehost-brand-light.png"><i class="fas fa-download"></i>下载</a>
+                    </div>
+                </div>
+
+                <div class="og-item">
+                    <div class="og-shot"><img src="../og/goosehost-brand-transparent.png" alt="透明底 OG 分享图" loading="lazy" decoding="async"></div>
+                    <div class="og-info">
+                        <span class="name">goosehost-brand-transparent.png</span>
+                        <span>1304 × 320 · 123 KB · 透明底，可叠到任意背景</span>
+                        <a class="btn ghost" href="../og/goosehost-brand-transparent.png" download="goosehost-brand-transparent.png"><i class="fas fa-download"></i>下载</a>
+                    </div>
+                </div>
+
+                <div class="og-item">
+                    <div class="og-shot" style="display:grid;place-items:center;background:var(--card-2)">
+                        <img src="../og/goosehost-brand.svg" alt="OG 分享图矢量源文件" style="object-fit:contain;padding:10px" loading="lazy" decoding="async">
+                    </div>
+                    <div class="og-info">
+                        <span class="name">goosehost-brand.svg</span>
+                        <span>652 × 160 · 100 KB · 矢量源文件</span>
+                        <a class="btn ghost" href="../og/goosehost-brand.svg" download="goosehost-brand.svg"><i class="fas fa-download"></i>下载</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="code">
+                <button class="copy" type="button" data-copy="#code-og"><i class="fas fa-copy"></i>复制</button>
+                <pre><code id="code-og">&lt;meta property="og:image" content="https://host.goose.cc.cd/og/goosehost-brand-dark.png"&gt;
+&lt;meta property="og:image:type" content="image/png"&gt;
+&lt;meta property="og:image:width" content="1304"&gt;
+&lt;meta property="og:image:height" content="320"&gt;
+&lt;meta property="og:image:alt" content="GooseHost 品牌标识，深色背景配绿色字标"&gt;
+&lt;meta name="twitter:card" content="summary_large_image"&gt;
+&lt;meta name="twitter:image" content="https://host.goose.cc.cd/og/goosehost-brand-dark.png"&gt;</code></pre>
+            </div>
+
+            <div class="note">
+                <i class="fas fa-circle-info"></i>
+                <code>og:image</code> 必须写完整 HTTPS 地址；换图后用平台调试工具刷新缓存。
+            </div>
+        </section>
+
+        <!-- ===== 使用规范 ===== -->
+        <section class="block" id="rules">
+            <div class="block-head">
+                <h2><i class="fas fa-scale-balanced"></i>使用规范</h2>
+                <p>可用于介绍、评测、教程和「部署于 GooseHost」等场景。</p>
+            </div>
+
+            <div class="rules">
+                <div class="rule do"><i class="fas fa-check"></i><span><b>等比缩放</b>，不要拉伸；小尺寸直接用对应的 PNG。</span></div>
+                <div class="rule do"><i class="fas fa-check"></i><span>深色底用绿字标，浅色底用 light 版。</span></div>
+                <div class="rule do"><i class="fas fa-check"></i><span>图标四周留约 <b>12%</b> 留白。</span></div>
+                <div class="rule do"><i class="fas fa-check"></i><span>引用时写明「GooseHost」并链接到本站。</span></div>
+                <div class="rule dont"><i class="fas fa-xmark"></i><span><b>不要改色</b>、加描边投影，或拆开图形重新组合。</span></div>
+                <div class="rule dont"><i class="fas fa-xmark"></i><span>不要暗示官方背书，或用于冒充、钓鱼页面。</span></div>
+            </div>
+        </section>
+
+        <footer class="footer">
+            <p>
+                <a href="../index.html">首页</a><span class="sep">·</span>
+                <a href="../docs/index.html?doc=guide">使用手册</a><span class="sep">·</span>
+                <a href="../docs/index.html?doc=terms">用户协议</a><span class="sep">·</span>
+                <a href="../changelog/index.html">更新日志</a><span class="sep">·</span>
+                <a href="../api-docs/index.html">API 文档</a>
+            </p>
+            <p style="margin-top:6px">© 2026 GooseHost · 由 <a href="https://github.com/GooseHost/" target="_blank" rel="noopener noreferrer">GooseHost 组织</a>（Minecraft_goose）维护</p>
+        </footer>
+    </main>
+
+    <script src="../theme.js?v=20261213"></script>
+    <script>
+    (function () {
+        'use strict';
+
+        /* 复制按钮：优先用 Clipboard API，非安全上下文退回 execCommand */
+        function copyText(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+            }
+            try {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.cssText = 'position:fixed;top:-999px;left:-999px;opacity:0';
+                document.body.appendChild(ta);
+                ta.select();
+                var ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return Promise.resolve(ok);
+            } catch (e) {
+                return Promise.resolve(false);
+            }
+        }
+
+        document.querySelectorAll('.copy[data-copy]').forEach(function (btn) {
+            var label = btn.innerHTML;
+            btn.addEventListener('click', function () {
+                var target = document.querySelector(btn.getAttribute('data-copy'));
+                if (!target) return;
+                copyText(target.textContent).then(function (ok) {
+                    btn.classList.toggle('done', ok);
+                    btn.innerHTML = ok
+                        ? '<i class="fas fa-check"></i>已复制'
+                        : '<i class="fas fa-triangle-exclamation"></i>复制失败';
+                    setTimeout(function () {
+                        btn.classList.remove('done');
+                        btn.innerHTML = label;
+                    }, 1600);
+                });
+            });
+        });
+    })();
+    </script>
+</body>
+</html>

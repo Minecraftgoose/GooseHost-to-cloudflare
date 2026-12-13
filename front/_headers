@@ -147,6 +147,18 @@
   Cache-Control: public, max-age=604800
   X-Content-Type-Options: nosniff
 
+# /icons/ 下还有品牌资源页（index.html），HTML 不能跟着图标一起缓存 7 天，
+# 否则改完页面要等一周才生效。
+/icons/
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+
+/icons/index.html
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+
 /logo.svg
   Cache-Control: public, max-age=604800
   X-Content-Type-Options: nosniff
