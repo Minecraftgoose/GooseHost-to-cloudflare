@@ -3,7 +3,7 @@
     'use strict';
 
     // ------------------------------------------------------------------ 基础
-    const API_URL_FALLBACK = 'https://page.goose.cc.cd';
+    const API_URL_FALLBACK = 'https://page.goose.gs.cn';
     let API_URL = API_URL_FALLBACK;
 
     const token = localStorage.getItem('sb_token');

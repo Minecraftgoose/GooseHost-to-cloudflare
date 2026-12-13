@@ -29,7 +29,7 @@
         [/email not confirmed|email_not_confirmed|email address not confirmed|confirm your email|please verify your email/i, '邮箱尚未验证，请先查收验证邮件完成验证'],
         [/user already registered|already registered|already exists|user_exists|email already in use|duplicate key|duplicate.*email/i, DUPLICATE_HINT],
         [/user not found|user_not_found/i, '账号不存在或已被注销'],
-        [/user is banned|has been banned|user_banned|account.*disabled/i, '该账号已被停用，如有疑问请联系 support@mail.goose.cc.cd'],
+        [/user is banned|has been banned|user_banned|account.*disabled/i, '该账号已被停用，如有疑问请联系 support@mail.goose.gs.cn'],
         [/password should be at least|password.*at least \d+ characters|password.*too short/i, '密码长度不符合要求，请至少输入 6 位'],
         [/weak password|weak_password|password is too weak|password.*not strong enough/i, '密码强度不足，请换一个更复杂的密码'],
         [/unable to validate email|invalid email|email.*invalid format|invalid format/i, '邮箱格式不正确，请检查后重试'],
@@ -48,7 +48,7 @@
         [/invalid json|malformed json|提交内容格式/i, '提交内容格式有误，请刷新页面后重试'],
         [/failed to fetch|fetch failed|networkerror|network error|load failed|网络连接失败/i, '网络连接失败，请检查网络或代理后重试'],
         [/timeout|timed out|aborterror|请求超时/i, '请求超时，请检查网络后重试'],
-        [/access denied|forbidden|permission denied|访问被拒绝/i, '访问被拒绝，如被误拦请联系 support@mail.goose.cc.cd'],
+        [/access denied|forbidden|permission denied|访问被拒绝/i, '访问被拒绝，如被误拦请联系 support@mail.goose.gs.cn'],
         [/missing.*password|password.*required|email.*required|参数.*缺失/i, '请填写完整的邮箱和密码'],
         [/unexpected token|json.*parse|syntaxerror|服务端返回异常/i, '服务端返回异常，请稍后再试']
     ];
@@ -68,9 +68,9 @@
     var CN_TWEAKS = [
         [/^服务维护中|维护中，写入功能暂时关闭/, '服务维护中，写入功能暂时关闭，请稍后再试'],
         [/^服务器错误$|^服务端内部错误$|^服务端开小差.*$/, '服务端暂时不可用，请稍后再试'],
-        [/^发送失败.*$/, '邮件发送失败，请稍后再试，或联系 support@mail.goose.cc.cd'],
+        [/^发送失败.*$/, '邮件发送失败，请稍后再试，或联系 support@mail.goose.gs.cn'],
         [/^重置失败，请重试$/, '服务端暂时不可用，请稍后再试'],
-        [/^访问被拒绝$/, '访问被拒绝，如被误拦请联系 support@mail.goose.cc.cd'],
+        [/^访问被拒绝$/, '访问被拒绝，如被误拦请联系 support@mail.goose.gs.cn'],
         [/^注册失败$|^登录失败$|^操作失败$/, '']      // 空串 → 交给状态码给更具体的话
     ];
 
@@ -132,7 +132,7 @@
             if (a === 'reset') return '重置链接已失效或过期，请重新申请';
             return a === 'login' ? '邮箱或密码错误，请检查后重试' : '登录凭证无效，请重新登录';
         }
-        if (status === 403) return '访问被拒绝，如被误拦请联系 support@mail.goose.cc.cd';
+        if (status === 403) return '访问被拒绝，如被误拦请联系 support@mail.goose.gs.cn';
         if (status === 404) return '接口不存在，请刷新页面后重试';
         if (status === 409) return DUPLICATE_HINT;
         if (status === 413) return '提交内容过大，请缩减后重试';

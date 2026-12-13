@@ -1,8 +1,8 @@
-<p style="text-align: center;"><img src="https://host.goose.cc.cd/logo.svg" alt="GooseHost Logo" style="height:auto; width:auto;"></p>
+<p style="text-align: center;"><img src="https://host.goose.gs.cn/logo.svg" alt="GooseHost Logo" style="height:auto; width:auto;"></p>
 
 <h1 style="text-align: center;">API文档</h1>
 
-> **基础 URL**：`https://page.goose.cc.cd`
+> **基础 URL**：`https://page.goose.gs.cn`
 > **响应格式**：JSON（UTF-8）
 > **认证方式**：`Authorization: Bearer <API 密钥>`（`gooseh-` 前缀）
 > **最后更新** : 2026/10/6
@@ -18,7 +18,7 @@ GooseHost API 使用 **API 密钥** 认证。密钥长期有效、不过期、�
 
 密钥只能在网页端创建：
 
-1. 登录 [GooseHost 控制台](https://host.goose.cc.cd/)
+1. 登录 [GooseHost 控制台](https://host.goose.gs.cn/)
 2. 进入 **账户** 页面
 3. 在「API 密钥」卡片中点击 **新建密钥**
 
@@ -44,14 +44,14 @@ gooseh-<33 位 base58 字符>
 放在 `Authorization` 请求头里：
 
 ```bash
-curl https://page.goose.cc.cd/api/my-sites \
+curl https://page.goose.gs.cn/api/my-sites \
   -H "Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm"
 ```
 
 JavaScript 示例：
 
 ```js
-const res = await fetch('https://page.goose.cc.cd/api/my-sites', {
+const res = await fetch('https://page.goose.gs.cn/api/my-sites', {
   headers: { Authorization: 'Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm' }
 });
 ```
@@ -88,7 +88,7 @@ Access-Control-Expose-Headers: X-Copilot-Model, X-Copilot-Key, X-Copilot-Fallbac
 用一条请求确认手上的密钥是否有效：
 
 ```bash
-curl https://page.goose.cc.cd/api/me \
+curl https://page.goose.gs.cn/api/me \
   -H "Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm"
 ```
 
@@ -347,7 +347,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
   "name": "my-blog",
   "type": "html",      // 或 "md" / "project"
   "overwritten": false,
-  "url": "https://page.goose.cc.cd/s/my-blog",
+  "url": "https://page.goose.gs.cn/s/my-blog",
   "quotaTotalKb": 500,
   "purchase": null
 }
@@ -541,7 +541,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 
 **端点**：`GET /api/config`
 
-**响应（200）**：`{ "apiUrl": "https://page.goose.cc.cd" }`
+**响应（200）**：`{ "apiUrl": "https://page.goose.gs.cn" }`
 
 ---
 
@@ -630,7 +630,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 
 | 操作 | 位置 |
 |------|------|
-| 注册账号 | [GooseHost 注册页](https://host.goose.cc.cd/register/index.html) |
+| 注册账号 | [GooseHost 注册页](https://host.goose.gs.cn/register/index.html) |
 | 修改昵称 / 创建密钥 / 注销账号 | 控制台 → 账户页 |
 | 忘记密码 | 登录页 → 忘记密码，通过邮件重置 |
 
@@ -647,7 +647,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 <footer style="text-align: center; color: #888; font-size: 14px; padding: 20px 0; border-top: 1px solid #ddd;">
   <p>© 2026 GooseHost. </p>
   <p>
-    <a href="https://host.goose.cc.cd/" style="color: #02ff8e; text-decoration: none;">官网</a> &nbsp;|&nbsp;
-    <a href="mailto:support@mail.goose.cc.cd" style="color: #02ff8e; text-decoration: none;">联系我们</a>
+    <a href="https://host.goose.gs.cn/" style="color: #02ff8e; text-decoration: none;">官网</a> &nbsp;|&nbsp;
+    <a href="mailto:support@mail.goose.gs.cn" style="color: #02ff8e; text-decoration: none;">联系我们</a>
   </p>
 </footer>

@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    var API_FALLBACK = 'https://page.goose.cc.cd';
+    var API_FALLBACK = 'https://page.goose.gs.cn';
 
     // 旧版虚拟文件系统在浏览器里留下的数据库；功能已移除，顺手清掉，不阻塞渲染。
     // 聊天记录用的是另一个库（goosehost_copilot_chat），不在这里。
@@ -154,7 +154,7 @@
             + '<circle cx="50" cy="50" r="5" fill="currentColor" />'
             + '</svg>';
     }
-    var PUBLIC_BASE = window.COPILOT_PUBLIC_BASE || 'https://page.goose.cc.cd';
+    var PUBLIC_BASE = window.COPILOT_PUBLIC_BASE || 'https://page.goose.gs.cn';
     var MAX_FILE_SIZE = 200 * 1024;     
     var ALLOWED_EXTS = new Set([
         'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -172,7 +172,7 @@
             if (typeof API_URL !== 'undefined' && API_URL) return String(API_URL).replace(/\/$/, '');
         } catch (e) { }
         if (window.API_URL) return String(window.API_URL).replace(/\/$/, '');
-        return 'https://page.goose.cc.cd';
+        return 'https://page.goose.gs.cn';
     }
     function dashApi(path, options) {
         var url = apiBase() + path;
@@ -282,7 +282,7 @@
         '',
         '【更新文件的限制】',
         '- 只允许代码和文本文件外加 .svg；严禁 png/jpg/webp/ico 等位图与字体文件。',
-        '- 单个文件内容上限 200KB。访问地址：html → https://page.goose.cc.cd/s/<slug>，',
+        '- 单个文件内容上限 200KB。访问地址：html → https://page.goose.gs.cn/s/<slug>，',
         '  md → /md/<slug>，project → /p/<slug>。',
         '',
         '9. 工具返回以 ERROR: 开头表示执行失败，读清错误原因再重试或换方案，不要假装成功。',
@@ -294,7 +294,7 @@
 		'| 项目        | 数据                                                                      |',
 		'| --------- | ----------------------------------------------------------------------- |',
 		'| GitHub 仓库 | [GooseHost/GooseHost](https://github.com/GooseHost/GooseHost) |',
-		'| 官网        | [host.goose.cc.cd](https://host.goose.cc.cd)                            |',
+		'| 官网        | [host.goose.gs.cn](https://host.goose.gs.cn)                            |',
 		'| 主要语言      | JavaScript                                                              |',
 		'GooseHost 的诞生源于一个痛点：现有部署方案（GitHub Pages、Cloudflare、Netlify、Vercel 等）对新手过于重量级，而很多人只是想把一个 HTML 文件快速变成可访问的 URL。GooseHost 主打零门槛、粘贴即部署。',
 		'| 层级            | 技术栈                                |',
@@ -1288,7 +1288,7 @@
     }
 
     async function sendImage(prompt, size) {
-        var res = await copFetch((window.API_URL || 'https://page.goose.cc.cd') + '/api/ai/image', {
+        var res = await copFetch((window.API_URL || 'https://page.goose.gs.cn') + '/api/ai/image', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt: prompt, size: size || '1024x1024' })

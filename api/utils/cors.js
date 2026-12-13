@@ -16,8 +16,8 @@
 
 // 白名单模式下的严格列表：精确匹配才允许
 const ALLOWED_ORIGINS = [
-  'https://host.goose.cc.cd',
-  'https://www.host.goose.cc.cd',
+  'https://host.goose.gs.cn',
+  'https://www.host.goose.gs.cn',
 ];
 
 // 全开模式：* 通配。
@@ -25,13 +25,13 @@ const ALLOWED_ORIGINS = [
 // 但本服务不用 Cookie、只认 Authorization 头，所以不受影响。
 const WILDCARD = '*';
 
-// 同站子域通配：只要 host 是 goose.cc.cd 本身或其子域就放行。
+// 同站子域通配：只要 host 是 goose.gs.cn 本身或其子域就放行。
 // 仅在白名单模式下生效（*.pages.dev 不在此列，需用 CORS_EXTRA_ORIGINS 登记）。
 function isSameSiteOrigin(origin) {
   if (!origin) return false;
   let h;
   try { h = new URL(origin).host.toLowerCase(); } catch { return false; }
-  return h === 'goose.cc.cd' || h.endsWith('.goose.cc.cd');
+  return h === 'goose.gs.cn' || h.endsWith('.goose.gs.cn');
 }
 
 function extraOrigins(env) {

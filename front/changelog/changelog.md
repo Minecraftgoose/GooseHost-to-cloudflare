@@ -1,4 +1,4 @@
-<p style="text-align: center;"><img src="https://host.goose.cc.cd/logo.svg" alt="GooseHost Logo" style="height:auto; width:auto;"></p>
+<p style="text-align: center;"><img src="https://host.goose.gs.cn/logo.svg" alt="GooseHost Logo" style="height:auto; width:auto;"></p>
 
 <h1 style="text-align: center;">更新日志</h1>
 
@@ -237,7 +237,7 @@ GooseHost从侧边栏模式改为汉堡菜单
 - 修复注册显示注册失败问题
 ### 关于GooseHostCLI
 - GooseHostCLI恢复维护
-> 当前版本1.0.31,[CLI文档](https://page.goose.cc.cd/md/cli)
+> 当前版本1.0.31,[CLI文档](https://page.goose.gs.cn/md/cli)
 - GooseHostdesktop暂时没有维护计划
 
 ---
@@ -328,7 +328,7 @@ GooseHost从侧边栏模式改为汉堡菜单
 - **水印**：页面底部加入浅灰色 `GooseHost` 链接，hover 变绿，可点击跳转首页
 
 #### 🔧 后端修复
-- **URL 修复**： URL 返回错误域名 `goose.cc.cd/s/xxx` 已修复，改为正确的 `https://page.goose.cc.cd/s/xxx`。
+- **URL 修复**： URL 返回错误域名 `goose.gs.cn/s/xxx` 已修复，改为正确的 `https://page.goose.gs.cn/s/xxx`。
 
 ---
 
@@ -372,7 +372,7 @@ GooseHost从侧边栏模式改为汉堡菜单
 
 ### 新发布
 - **GooseHost 的 OpenClaw 适配版** —— [已发布至 SkillHub](https://skillhub.cn/skills/goosehost)，支持 `/` 命令（e.g. `/goosehost --help`）
-- **GooseHost CLI 命令行版本 v0.1.4** 发布 —— [点击查看详细内容](https://page.goose.cc.cd/md/cli)
+- **GooseHost CLI 命令行版本 v0.1.4** 发布 —— [点击查看详细内容](https://page.goose.gs.cn/md/cli)
 
 ---
 
@@ -435,8 +435,8 @@ GooseHost从侧边栏模式改为汉堡菜单
 ## 🚀 v1.0.8 - 2026年6月30日
 
 ### 新增
-- 📚 API文档开放：[这里](https://host.goose.cc.cd/api-docs)
-- 📄 用户协议与隐私政策开放：[这里](https://host.goose.cc.cd/docs)
+- 📚 API文档开放：[这里](https://host.goose.gs.cn/api-docs)
+- 📄 用户协议与隐私政策开放：[这里](https://host.goose.gs.cn/docs)
 
 ---
 
@@ -452,7 +452,7 @@ GooseHost从侧边栏模式改为汉堡菜单
 ### 新增
 - 添加了全套网站图标
 
-![1](https://host.goose.cc.cd/icons/icon-180x180.png)
+![1](https://host.goose.gs.cn/icons/icon-180x180.png)
 
 ---
 
@@ -508,7 +508,7 @@ GooseHost从侧边栏模式改为汉堡菜单
 <footer style="text-align: center; color: #888; font-size: 14px; padding: 20px 0; border-top: 1px solid #ddd;">
   <p>© 2026 GooseHost. </p>
   <p>
-    <a href="https://host.goose.cc.cd/" style="color: #02ff8e; text-decoration: none;">官网</a> &nbsp;|&nbsp;
-    <a href="mailto:support@mail.goose.cc.cd" style="color: #02ff8e; text-decoration: none;">联系我们</a>
+    <a href="https://host.goose.gs.cn/" style="color: #02ff8e; text-decoration: none;">官网</a> &nbsp;|&nbsp;
+    <a href="mailto:support@mail.goose.gs.cn" style="color: #02ff8e; text-decoration: none;">联系我们</a>
   </p>
 </footer>

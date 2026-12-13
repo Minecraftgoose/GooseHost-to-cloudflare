@@ -34,7 +34,7 @@
  *
  * 用法
  * ----
- *   GHAuth.setApiUrl(API_URL);        // 可选，默认 https://page.goose.cc.cd
+ *   GHAuth.setApiUrl(API_URL);        // 可选，默认 https://page.goose.gs.cn
  *   await GHAuth.apiFetch(url, opts); // 替代裸 fetch，自动带令牌与续期
  *   GHAuth.logout('/login/');         // 清理 + 广播 + 跳转
  * ===================================================================== */
@@ -42,7 +42,7 @@
 (function (global) {
     'use strict';
 
-    var DEFAULT_API = 'https://page.goose.cc.cd';
+    var DEFAULT_API = 'https://page.goose.gs.cn';
 
     // 令牌剩余有效期低于此值时提前续期（5 分钟）
     var REFRESH_SKEW = 5 * 60 * 1000;

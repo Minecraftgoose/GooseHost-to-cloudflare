@@ -21,7 +21,7 @@
 (function () {
     'use strict';
 
-    const API_URL = 'https://page.goose.cc.cd';
+    const API_URL = 'https://page.goose.gs.cn';
     const PAGE_SIZE = 25;
     const BATCH_MAX = { users: 25, sites: 50 };   // 与后端 MAX_BATCH_* 对齐
 

@@ -1,4 +1,4 @@
-        const API_URL_FALLBACK = 'https://page.goose.cc.cd';
+        const API_URL_FALLBACK = 'https://page.goose.gs.cn';
         let API_URL = API_URL_FALLBACK;
         fetch(API_URL_FALLBACK + '/api/config').then(r => r.json()).then(d => {
             if (d && d.apiUrl) { window.API_URL = d.apiUrl; API_URL = d.apiUrl; }

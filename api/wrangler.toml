@@ -17,7 +17,7 @@ BLOCK_SAFE_IPS = ""
 # Storage RPC 每页行数（上限 1000）；项目 db-max-rows 更小时调小。
 STORAGE_RPC_PAGE_SIZE = "1000"
 
-API_URL = "https://page.goose.cc.cd"
+API_URL = "https://page.goose.gs.cn"
 # 可写管理员（完整权限）：逗号分隔的 Supabase Auth 用户 UID。
 ADMIN_USER_IDS = "de90a631-30b0-4b4a-afe4-dba9dd72e288,4ee286ea-945e-44ad-8513-6dc5d4ec2955"
 

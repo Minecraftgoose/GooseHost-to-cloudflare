@@ -1,4 +1,4 @@
-<p style="text-align: center;"><img src="https://host.goose.cc.cd/logo.svg" alt="GooseHost Logo" style="height:auto; width:auto;"></p>
+<p style="text-align: center;"><img src="https://host.goose.gs.cn/logo.svg" alt="GooseHost Logo" style="height:auto; width:auto;"></p>
 
 <h1 style="text-align: center;">用户协议与隐私政策</h1>
 
@@ -188,7 +188,7 @@
 
 ### 九、联系我们
 
-9.1 若您对本隐私政策、个人信息处理活动有任何疑问、意见或请求，可通过以下邮箱与我们联系：**support@mail.goose.cc.cd**
+9.1 若您对本隐私政策、个人信息处理活动有任何疑问、意见或请求，可通过以下邮箱与我们联系：**support@mail.goose.gs.cn**
 
 9.2 我们收到您的反馈后，将尽力在合理期限内予以回复。
 
@@ -198,7 +198,7 @@
 <footer style="text-align: center; color: #888; font-size: 14px; padding: 20px 0; border-top: 1px solid #ddd;">
   <p>© 2026 GooseHost. </p>
   <p>
-    <a href="https://host.goose.cc.cd/" style="color: #02ff8e; text-decoration: none;">官网</a> &nbsp;|&nbsp;
-    <a href="mailto:support@mail.goose.cc.cd" style="color: #02ff8e; text-decoration: none;">联系我们</a>
+    <a href="https://host.goose.gs.cn/" style="color: #02ff8e; text-decoration: none;">官网</a> &nbsp;|&nbsp;
+    <a href="mailto:support@mail.goose.gs.cn" style="color: #02ff8e; text-decoration: none;">联系我们</a>
   </p>
 </footer>

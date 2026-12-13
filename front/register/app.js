@@ -1,4 +1,4 @@
-        const API_URL_FALLBACK = 'https://page.goose.cc.cd';
+        const API_URL_FALLBACK = 'https://page.goose.gs.cn';
         let API_URL = API_URL_FALLBACK;
 
         // 与登录页一致：实例地址可能变，硬编码会让失败永远只能报「网络错误」
