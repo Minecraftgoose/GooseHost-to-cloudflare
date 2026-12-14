@@ -98,3 +98,5 @@
         #doneBox { text-align: center; }
         #doneBox i { font-size: 3rem; color: var(--success); }
         #doneBox p { margin: 1rem 0 1.5rem; color: var(--text-secondary); }
+
+        .hint { font-size: .8rem; color: var(--text-secondary); margin-top: .4rem; padding-left: 4px; }

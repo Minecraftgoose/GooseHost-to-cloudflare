@@ -22,6 +22,16 @@
                 box.textContent = '人机验证加载失败，请刷新页面重试';
             });
         }
+        function passwordIssue(pw) {
+            if (pw.length < 6) return '密码至少 6 位';
+            var miss = [];
+            if (!/[a-z]/.test(pw)) miss.push('小写字母');
+            if (!/[A-Z]/.test(pw)) miss.push('大写字母');
+            if (!/[0-9]/.test(pw)) miss.push('数字');
+            if (!/[!@#$%^&*()_+\-=\[\]{};'"\\:<>?,.\/`~]/.test(pw)) miss.push('特殊符号');
+            return miss.length ? '密码还需包含' + miss.join('、') : null;
+        }
+
         function takeCaptcha() {
             if (captchaSiteKey === null) { showMsg('人机验证尚未就绪，请刷新页面重试'); return null; }
             if (!captchaSiteKey) { showMsg('人机验证未配置，请联系管理员'); return null; }
@@ -80,7 +90,8 @@
             const emailError = validateEmail(email);
             if (emailError) { showMsg(emailError, 'error'); return; }
             if (password !== confirmPassword) { showMsg('两次密码不一致', 'error'); return; }
-            if (password.length < 6) { showMsg('密码至少 6 位', 'error'); return; }
+            const pwIssue = passwordIssue(password);
+            if (pwIssue) { showMsg(pwIssue, 'error'); return; }
 
             const captchaToken = takeCaptcha();
             if (captchaToken === null) return;

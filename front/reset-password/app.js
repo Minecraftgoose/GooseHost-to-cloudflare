@@ -25,6 +25,16 @@
 
         const E = window.GHAuthErrors;
 
+        function passwordIssue(pw) {
+            if (pw.length < 6) return '密码至少 6 位';
+            var miss = [];
+            if (!/[a-z]/.test(pw)) miss.push('小写字母');
+            if (!/[A-Z]/.test(pw)) miss.push('大写字母');
+            if (!/[0-9]/.test(pw)) miss.push('数字');
+            if (!/[!@#$%^&*()_+\-=\[\]{};'"\\:<>?,.\/`~]/.test(pw)) miss.push('特殊符号');
+            return miss.length ? '密码还需包含' + miss.join('、') : null;
+        }
+
         async function submitReset() {
             const token = getToken();
             const password = document.getElementById('password').value;
@@ -32,7 +42,8 @@
             const btn = document.getElementById('submitBtn');
 
             if (!token) { showMsg('重置链接无效，请重新申请', 'error'); return; }
-            if (password.length < 6) { showMsg('密码至少 6 位', 'error'); return; }
+            const pwIssue = passwordIssue(password);
+            if (pwIssue) { showMsg(pwIssue, 'error'); return; }
             if (password !== confirm) { showMsg('两次密码不一致', 'error'); return; }
 
             btn.disabled = true;

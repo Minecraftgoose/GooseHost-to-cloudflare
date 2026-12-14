@@ -30,9 +30,10 @@
         [/user already registered|already registered|already exists|user_exists|email already in use|duplicate key|duplicate.*email/i, DUPLICATE_HINT],
         [/user not found|user_not_found/i, '账号不存在或已被注销'],
         [/user is banned|has been banned|user_banned|account.*disabled/i, '该账号已被停用，如有疑问请联系 support@mail.goose.gs.cn'],
-        [/password should be at least|password.*at least \d+ characters|password.*too short/i, '密码长度不符合要求，请至少输入 6 位'],
+        [/password is known to be weak|password.*easy to guess|pwned/i, '该密码太常见，请换一个更难猜的'],
+        [/password.*too short/i, '密码长度不符合要求，请检查后重试'],
         [/weak password|weak_password|password is too weak|password.*not strong enough/i, '密码强度不足，请换一个更复杂的密码'],
-        [/unable to validate email|invalid email|email.*invalid format|invalid format/i, '邮箱格式不正确，请检查后重试'],
+        [/unable to validate email|invalid email|email.*invalid format|email address is invalid|email_address_invalid|invalid format/i, '邮箱格式不正确，请检查后重试'],
         [/signup.*disabled|signups not allowed|signup is closed|registration.*disabled/i, '注册目前未开放，请稍后再试'],
         [/email rate limit|email_rate_limit_exceeded|too many emails/i, '邮件发送过于频繁，请稍后再试'],
         [/too many requests|rate limit|rate_limit|over_request_rate_limit|request.*frequently|try again later/i, '操作过于频繁，请稍后再试'],
@@ -42,8 +43,10 @@
         [/email link is invalid|link.*expired|invalid token|token.*invalid/i, '链接已失效或过期，请重新申请'],
         [/no captcha_token found|missing captcha|captcha.*token.*not found/i, '请先完成人机验证'],
         [/already-seen-response|timeout-or-duplicate|expired-input-response|invalid-input-response|chalexpired/i, '人机验证已过期，请重新完成验证'],
-        [/captcha verification process failed|captcha_failed|sitekey-secret-mismatch|invalid-input-secret/i, '安全验证服务异常，请稍后再试'],
+        [/sitekey-secret-mismatch|invalid-input-secret|missing-input-secret/i, '人机验证密钥不匹配，请联系管理员检查 hCaptcha 配置'],
+        [/captcha verification process failed|captcha_failed/i, '人机验证未能完成校验，请重新验证；若持续失败请联系管理员检查密钥'],
         [/captcha protection: request disallowed|captcha|turnstile|security verification|人机验证/i, '人机验证未通过，请重新完成验证'],
+        [/weak_password|password.*too weak|password.*not strong enough/i, '密码强度不足，请换一个更复杂的密码'],
         [/email domain|blocked domain|disposable email|临时邮箱|邮箱域名|不支持该邮箱/i, '该邮箱域名不被支持，请更换邮箱后重试'],
         [/域名无效|domain.*invalid|mx.*not found/i, '邮箱域名无效，请检查拼写'],
         [/database error|internal server error|server error|unexpected error|something went wrong|服务端内部错误|服务器错误/i, '服务端暂时不可用，请稍后再试'],
@@ -77,10 +80,31 @@
         [/^注册失败$|^登录失败$|^操作失败$/, '']      // 空串 → 交给状态码给更具体的话
     ];
 
+    /** 后台密码策略会把长度和所需字符集拼成一句英文，逐条翻成具体要求。 */
+    function passwordRule(raw) {
+        var out = [];
+        var m = /Password should be at least\s+(\d+)\s+characters/i.exec(raw);
+        if (m) out.push('至少 ' + m[1] + ' 位');
+        if (/Password should contain at least one character of each/i.test(raw)) {
+            var groups = [];
+            if (/abcdefghijklmnopqrstuvwxyz/.test(raw)) groups.push('小写字母');
+            if (/ABCDEFGHIJKLMNOPQRSTUVWXYZ/.test(raw)) groups.push('大写字母');
+            if (/0123456789/.test(raw)) groups.push('数字');
+            if (/[!@#$%^&*()]/.test(raw)) groups.push('特殊符号');
+            var list = groups.length > 1
+                ? groups.slice(0, -1).join('、') + '和' + groups[groups.length - 1]
+                : groups[0];
+            out.push(groups.length ? '同时含' + list : '包含要求的字符类型');
+        }
+        return out.length ? '密码需' + out.join('，且') : '';
+    }
+
     /** 把一条原始错误翻成可展示的中文；翻不出来返回空串交给状态码兜底。 */
     function translate(raw) {
         var s = clean(raw);
         if (!s) return '';
+        var pw = passwordRule(s);
+        if (pw) return pw;
         if (/[\u4e00-\u9fa5]/.test(s)) {
             for (var j = 0; j < CN_TWEAKS.length; j++) {
                 if (CN_TWEAKS[j][0].test(s)) return CN_TWEAKS[j][1];
@@ -115,6 +139,8 @@
             push(e && (e.message || e.msg || (typeof e === 'string' ? e : null)));
         });
         push(data.hint);
+        // 新版 GoTrue 把真因放 error_code（captcha_failed / weak_password / email_address_invalid…）
+        push(data.error_code);
         return out;
     }
 
@@ -141,7 +167,7 @@
         if (status === 413) return '提交内容过大，请缩减后重试';
         if (status === 400 || status === 422) {
             return a === 'register' ? '注册信息不符合要求，请检查后重试'
-                 : a === 'forgot' ? '邮箱格式不正确，请检查后重试'
+                 : a === 'forgot' ? '请求未通过校验，请重新完成人机验证后重试'
                  : a === 'reset' ? '重置信息不符合要求，请检查后重试'
                  : '提交信息不符合要求，请检查后重试';
         }

@@ -36,7 +36,10 @@ export async function handleResetPassword(request, env, corsHeaders) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return jsonResp({ error: data.msg || '重置失败，链接可能已过期' }, res.status, corsHeaders);
+      return jsonResp({
+        error: data.msg || data.message || data.error || data.error_code || '重置失败，链接可能已过期',
+        error_code: typeof data.error_code === 'string' ? data.error_code : undefined,
+      }, res.status, corsHeaders);
     }
     return jsonResp({ success: true }, 200, corsHeaders);
   } catch (err) {

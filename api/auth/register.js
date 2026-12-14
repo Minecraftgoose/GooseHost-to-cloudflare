@@ -85,8 +85,12 @@ export async function handleRegister(request, env, corsHeaders) {
     if (hasDuplicateEmailError(authData)) {
       return jsonResp({ error: duplicateEmailMessage(), code: 'EMAIL_ALREADY_REGISTERED' }, 409, corsHeaders);
     }
+    // GoTrue 新版的真因常在 error_code（如 captcha_failed / weak_password），
+    // 旧版才放 msg。只透传 msg 会把 422 变成前端一句笼统的「注册信息不符合要求」。
     return jsonResp({
-      error: authData.msg || authData.message || authData.error || '注册失败'
+      error: authData.msg || authData.message || authData.error || authData.error_code || '注册失败',
+      error_code: typeof authData.error_code === 'string' ? authData.error_code
+        : (typeof authData.code === 'string' ? authData.code : undefined),
     }, authRes.status, corsHeaders);
   }
 

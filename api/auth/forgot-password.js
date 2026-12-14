@@ -41,7 +41,7 @@ export async function handleForgotPassword(request, env, corsHeaders) {
       }, 200, corsHeaders);
     }
 
-    await fetch(`${env.SUPABASE_URL}/auth/v1/recover`, {
+    const rec = await fetch(`${env.SUPABASE_URL}/auth/v1/recover`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -49,6 +49,15 @@ export async function handleForgotPassword(request, env, corsHeaders) {
       },
       body: JSON.stringify({ email, redirect_to: RESET_PAGE, ...captchaMeta(body) }),
     });
+    // /auth/v1/recover 同样受 captcha protection 保护。以前不看响应就一律
+    // 回「已发送」，token 过期或密钥不对时会提示成功却永远收不到邮件。
+    if (!rec.ok) {
+      const d = await rec.json().catch(() => ({}));
+      return jsonResp({
+        error: d.msg || d.message || d.error || d.error_code || '重置邮件发送失败，请稍后再试',
+        error_code: typeof d.error_code === 'string' ? d.error_code : undefined,
+      }, rec.status, corsHeaders);
+    }
     return jsonResp({
       success: true,
       message: '重置链接已发送，请检查收件箱'
