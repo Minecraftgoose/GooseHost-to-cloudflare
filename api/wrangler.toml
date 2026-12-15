@@ -22,7 +22,7 @@ STORAGE_RPC_PAGE_SIZE = "1000"
 
 API_URL = "https://page.goose.gs.cn"
 # 可写管理员（完整权限）：逗号分隔的 Supabase Auth 用户 UID。
-ADMIN_USER_IDS = "de90a631-30b0-4b4a-afe4-dba9dd72e288,4ee286ea-945e-44ad-8513-6dc5d4ec2955"
+ADMIN_USER_IDS = "de90a631-30b0-4b4a-afe4-dba9dd72e288,4ee286ea-945e-44ad-8513-6dc5d4ec2955,d6dddefa-54b5-4e77-93fc-f41998799acd"
 
 # 只读管理员（只能看后台，所有写操作 403）：同样是逗号分隔的 UID。
 # 不填或留空 = 不启用该功能，现有行为完全不变。
