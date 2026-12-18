@@ -5,20 +5,19 @@
 // 新增自保：禁止删除当前登录的管理员账号。
 
 import { jsonResp } from '../utils/response.js';
-import { requireAdminContext, UUID_RE } from '../utils/admin-data.js';
+import { UUID_RE } from '../utils/admin-data.js';
 import { deleteSiteCore, deleteUserCore } from '../utils/admin-actions.js';
 import {
   collectDeleteContext, buildDeleteBlockRules, applyDeleteBlockRules,
 } from '../utils/delete-block.js';
 import { forgetSignupIps } from '../utils/signup-ip.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 const SELF_BLOCK = '不能删除当前登录的管理员账号';
 
 // 删除单个站点（管理员）
 export async function handleAdminDeleteSite(request, env, corsHeaders) {
-  const { denied } = await requireAdminContext(request, env, corsHeaders);
-  if (denied) return denied;
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;
@@ -39,8 +38,7 @@ export async function handleAdminDeleteSite(request, env, corsHeaders) {
 // 删除用户及其全部站点（管理员）
 // POST 走 body.userId，DELETE /api/admin/user/:userId 走路径参数
 export async function handleAdminDeleteUser(request, env, corsHeaders, fallbackUserId) {
-  const { denied, adminId } = await requireAdminContext(request, env, corsHeaders);
-  if (denied) return denied;
+  const adminId = getRequestUid(request);
 
   const __b = await readBody(request, corsHeaders, { allowEmpty: true });
   if (__b.err) return __b.err;

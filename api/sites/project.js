@@ -8,61 +8,13 @@ import { getPublicBaseUrl } from '../utils/site-url.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { runInBackground } from '../utils/request-context.js';
 import { notFound } from './serve.js';
-import { QUOTA_COLUMNS, zipB64Limit, MAX_PROJECT_FILES } from '../utils/site-quota.js';
+import { QUOTA_COLUMNS, zipB64Limit, MAX_PROJECT_FILES, normalizeSlug } from '../utils/site-quota.js';
 import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
 import { listAllFileItems, removePaths } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse, textFilesFromProject } from '../utils/site-guard.js';
 import { callRpc } from '../utils/rpc.js';
 import { inspectZip } from '../utils/zip.js';
-
-const ALLOWED_EXTS = new Set([
-  'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
-  'json', 'txt', 'text', 'svg', 'xml', 'yml', 'yaml', 'toml',
-  'ini', 'conf', 'cfg', 'csv', 'ts', 'tsx', 'jsx', 'py',
-  'c', 'cpp', 'cc', 'h', 'hpp', 'java', 'go', 'rs',
-  'sh', 'bash', 'zsh', 'vue', 'svelte', 'wasm'
-]);
-
-const MIME = {
-  html: 'text/html; charset=utf-8',
-  htm: 'text/html; charset=utf-8',
-  css: 'text/css; charset=utf-8',
-  js: 'text/javascript; charset=utf-8',
-  mjs: 'text/javascript; charset=utf-8',
-  cjs: 'text/javascript; charset=utf-8',
-  md: 'text/markdown; charset=utf-8',
-  markdown: 'text/markdown; charset=utf-8',
-  json: 'application/json; charset=utf-8',
-  txt: 'text/plain; charset=utf-8',
-  text: 'text/plain; charset=utf-8',
-  svg: 'image/svg+xml; charset=utf-8',
-  xml: 'application/xml; charset=utf-8',
-  yml: 'text/yaml; charset=utf-8',
-  yaml: 'text/yaml; charset=utf-8',
-  toml: 'text/plain; charset=utf-8',
-  ini: 'text/plain; charset=utf-8',
-  conf: 'text/plain; charset=utf-8',
-  cfg: 'text/plain; charset=utf-8',
-  csv: 'text/csv; charset=utf-8',
-  ts: 'text/plain; charset=utf-8',
-  tsx: 'text/plain; charset=utf-8',
-  jsx: 'text/plain; charset=utf-8',
-  py: 'text/plain; charset=utf-8',
-  c: 'text/plain; charset=utf-8',
-  cpp: 'text/plain; charset=utf-8',
-  cc: 'text/plain; charset=utf-8',
-  h: 'text/plain; charset=utf-8',
-  hpp: 'text/plain; charset=utf-8',
-  java: 'text/plain; charset=utf-8',
-  go: 'text/plain; charset=utf-8',
-  rs: 'text/plain; charset=utf-8',
-  sh: 'text/plain; charset=utf-8',
-  bash: 'text/plain; charset=utf-8',
-  zsh: 'text/plain; charset=utf-8',
-  vue: 'text/plain; charset=utf-8',
-  svelte: 'text/plain; charset=utf-8',
-  wasm: 'application/wasm',
-};
+import { ALLOWED_EXTS, isSafePath, extOf } from '../utils/project-common.js';
 
 function b64ToBytes(b64) {
   const bin = atob(b64);
@@ -71,13 +23,8 @@ function b64ToBytes(b64) {
   return out;
 }
 
-function isSafePath(p) {
-  if (!p || p.startsWith('/') || p.includes('\\')) return false;
-  return !p.split('/').includes('..');
-}
-
 export async function handleCreateProject(request, env, corsHeaders, body, userId) {
-  const slugInput = (body?.slug || '').trim().replace(/^md\//, '');
+  const slugInput = normalizeSlug(body?.slug);
   if (!isValidSlug(slugInput)) {
     return jsonResp({ error: '站点名称无效（1-64字符，支持字母、数字、- _ . ~）' }, 400, corsHeaders);
   }
@@ -125,8 +72,7 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     for (const it of manifest) {
       if (it.name.endsWith('/') || it.size === 0) continue;
       if (!isSafePath(it.name)) return jsonResp({ error: `非法路径: ${it.name}` }, 400, corsHeaders);
-      const dot = it.name.lastIndexOf('.');
-      const ext = dot === -1 ? '' : it.name.slice(dot + 1).toLowerCase();
+      const ext = extOf(it.name);
       if (!ALLOWED_EXTS.has(ext)) {
         return jsonResp({ error: `不允许的文件类型: ${it.name}（仅支持代码/文本文件）` }, 400, corsHeaders);
       }

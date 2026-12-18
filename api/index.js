@@ -78,8 +78,10 @@ export default {
     if (denied) return denied;
 
     if (route.rate) {
-      const limited = await requireRateLimit(request, env, route.rate, null, corsHeaders);
-      if (limited) return limited;
+      for (const action of Array.isArray(route.rate) ? route.rate : [route.rate]) {
+        const limited = await requireRateLimit(request, env, action, null, corsHeaders);
+        if (limited) return limited;
+      }
     }
 
     return await route.h(request, env, corsHeaders, ...route.a(pathParts));

@@ -5,15 +5,13 @@
 // 不再为补所有者邮箱而拉全量 Auth 用户，也不再拉全量 gh_site 在内存里排序。
 
 import { jsonResp } from '../utils/response.js';
-import { requireAdmin, listSitesPage } from '../utils/admin-data.js';
+import { listSitesPage } from '../utils/admin-data.js';
 
 export async function listAdminSitesCore(supabase, env, sp) {
   return await listSitesPage(supabase, env, sp);
 }
 
 export async function handleAdminSites(request, env, corsHeaders) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   try {
     const { makeSupabase } = await import('../utils/supabase.js');

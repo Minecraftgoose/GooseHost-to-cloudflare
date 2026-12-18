@@ -1,14 +1,9 @@
 // ===== 刷新登录会话 =====
 
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
 
 export async function handleRefresh(request, env, corsHeaders) {
-  const rl = await checkRateLimit(request, env, 'normal');
-  if (!rl.allowed) {
-    return jsonResp({ error: '请求过于频繁' }, 429, corsHeaders);
-  }
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;

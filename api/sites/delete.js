@@ -5,6 +5,7 @@ import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { removeSiteFiles } from '../utils/storage-cleanup.js';
 import { readBody } from '../utils/guard.js';
+import { normalizeSlug } from '../utils/site-quota.js';
 // 无 Worker 端缓存：删完库里立刻可读，不需要任何失效动作。
 
 export async function handleDelete(request, env, corsHeaders) {
@@ -19,7 +20,7 @@ export async function handleDelete(request, env, corsHeaders) {
   const slug = (body?.slug || '').trim();
 
   // 兼容旧格式：slug 带 md/ 前缀时剥掉
-  const actualSlug = slug.startsWith('md/') ? slug.replace('md/', '') : slug;
+  const actualSlug = normalizeSlug(slug);
 
   if (!isValidSlug(actualSlug)) {
     return jsonResp({ error: '站点名称无效' }, 400, corsHeaders);

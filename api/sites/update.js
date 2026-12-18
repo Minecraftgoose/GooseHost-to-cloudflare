@@ -4,7 +4,7 @@ import { marked } from 'marked';
 import { getUserId, isValidSlug } from '../utils/jwt.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
-import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
+import { QUOTA_COLUMNS, quotaFor, utf8Bytes, normalizeSlug } from '../utils/site-quota.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { readBody } from '../utils/guard.js';
 
@@ -21,8 +21,7 @@ export async function handleUpdate(request, env, corsHeaders) {
   const htmlInput = body?.html || '';
   const mdInput = body?.md || '';
 
-  // 兼容旧格式：slug 带 md/ 前缀时剥掉
-  const actualSlug = slug.startsWith('md/') ? slug.replace('md/', '') : slug;
+  const actualSlug = normalizeSlug(slug);
 
   if (!isValidSlug(actualSlug)) {
     return jsonResp({ error: '站点名称无效' }, 400, corsHeaders);

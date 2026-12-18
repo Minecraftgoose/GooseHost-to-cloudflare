@@ -2,13 +2,14 @@
 
 import { marked } from 'marked';
 import { getUserId, isValidSlug } from '../utils/jwt.js';
-import { checkRateLimit, getClientIP } from '../utils/rate-limit.js';
+import { getClientIP } from '../utils/rate-limit.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { QUOTA_COLUMNS, utf8Bytes } from '../utils/site-quota.js';
 import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
+import { requireRateLimit } from '../utils/guard.js';
 import { handleCreateProject } from './project.js';
 import { readBody } from '../utils/guard.js';
 
@@ -16,23 +17,12 @@ export async function handleCreate(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  const rl = await checkRateLimit(request, env, 'create');
-  if (!rl.allowed) {
-    const msg = rl.locked
-      ? `操作过于频繁，请在 ${Math.ceil(rl.resetIn / 60)} 分钟后重试`
-      : `请求过于频繁，请在 ${Math.ceil(rl.resetIn)} 秒后重试`;
-    return jsonResp({ error: msg, retryAfter: Math.ceil(rl.resetIn) }, 429, corsHeaders);
-  }
 
-  const rlGlobal = await checkRateLimit(request, env, 'create_global', '__global__');
-  if (!rlGlobal.allowed) {
-    return jsonResp({ error: '系统繁忙，请稍后再试', retryAfter: Math.ceil(rlGlobal.resetIn) }, 503, corsHeaders);
-  }
+  const limitedGlobal = await requireRateLimit(request, env, 'create_global', '__global__', corsHeaders);
+  if (limitedGlobal) return limitedGlobal;
 
-  const rlUser = await checkRateLimit(request, env, 'create_user', userId);
-  if (!rlUser.allowed) {
-    return jsonResp({ error: '建站过于频繁，请稍后再试', retryAfter: Math.ceil(rlUser.resetIn) }, 429, corsHeaders);
-  }
+  const limitedUser = await requireRateLimit(request, env, 'create_user', userId, corsHeaders);
+  if (limitedUser) return limitedUser;
 
   // project 站点走 base64 zip，上限与 zipB64Limit 的最大值一致；
   // 具体额度仍在 project.js 解码前按站点额度二次校验。

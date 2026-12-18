@@ -1,7 +1,6 @@
 // ===== 广场帖子 =====
 
 import { getUserId, isAdmin } from '../utils/jwt.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
@@ -84,10 +83,6 @@ export async function handlePlayCreatePost(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
-  const rl = await checkRateLimit(request, env, 'play_write');
-  if (!rl.allowed) {
-    return jsonResp({ error: `操作过于频繁，请在 ${Math.ceil(rl.resetIn)} 秒后重试` }, 429, corsHeaders);
-  }
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;

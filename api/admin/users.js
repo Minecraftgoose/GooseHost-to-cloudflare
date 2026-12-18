@@ -7,11 +7,7 @@
 // 一次 RPC 返回当前页，不再把全量用户与全量站点搬进 Worker 内存。
 
 import { jsonResp } from '../utils/response.js';
-import {
-  UUID_RE,
-  requireAdmin, parseTime,
-  publicUser, listUsersPage, fetchOwnerSites, siteView,
-} from '../utils/admin-data.js';
+import { UUID_RE, parseTime, publicUser, listUsersPage, fetchOwnerSites, siteView } from '../utils/admin-data.js';
 
 /** 纯逻辑，便于无网络自测 */
 export async function listAdminUsersCore(supabase, env, sp) {
@@ -75,8 +71,6 @@ export async function adminUserDetailCore(supabase, env, uid) {
 }
 
 export async function handleAdminUsers(request, env, corsHeaders) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   try {
     const { makeSupabase } = await import('../utils/supabase.js');
@@ -90,8 +84,6 @@ export async function handleAdminUsers(request, env, corsHeaders) {
 }
 
 export async function handleAdminUserDetail(request, env, corsHeaders, uid) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   if (!uid || !UUID_RE.test(uid)) {
     return jsonResp({ error: '无效的用户 UID' }, 400, corsHeaders);

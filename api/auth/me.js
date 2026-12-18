@@ -1,7 +1,6 @@
 // ===== 当前用户信息=====
 
 import { jsonResp } from '../utils/response.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { resolveApiKey, isApiKeyFormat } from '../utils/apikey.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { adminRoleFor } from '../utils/jwt.js';
@@ -166,10 +165,6 @@ export async function handleUpdateMe(request, env, corsHeaders) {
     return jsonResp({ error: '修改账号信息需使用登录会话' }, 403, corsHeaders);
   }
 
-  const rl = await checkRateLimit(request, env, 'me_update');
-  if (!rl.allowed) {
-    return jsonResp({ error: `操作过于频繁，请在 ${Math.ceil(rl.resetIn)} 秒后重试` }, 429, corsHeaders);
-  }
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;

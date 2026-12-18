@@ -10,9 +10,19 @@
 // WeakMap 以 request 对象为键，天然 per-request，无并发串扰、无跨请求状态。
 
 const contexts = new WeakMap();
+const authUids = new WeakMap();
 
 export function bindRequestContext(request, ctx) {
   if (ctx && typeof ctx.waitUntil === 'function') contexts.set(request, ctx);
+}
+
+/** 闸门链解析出的当前用户 UID，供后续 handler 复用，避免重复解 JWT。 */
+export function bindRequestUid(request, uid) {
+  if (uid) authUids.set(request, uid);
+}
+
+export function getRequestUid(request) {
+  return authUids.get(request) || null;
 }
 
 /**

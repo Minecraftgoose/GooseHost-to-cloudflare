@@ -41,6 +41,11 @@ export function utf8Bytes(text) {
   return new TextEncoder().encode(String(text ?? '')).byteLength;
 }
 
+/** 兼容旧格式：站点名可能带 md/ 前缀，统一在此剥离 */
+export function normalizeSlug(slug) {
+  return String(slug ?? '').trim().replace(/^md\//, '');
+}
+
 export function zipB64Limit(quota) {
   return Math.min(Math.ceil(quota.totalBytes * 4 / 3 * 1.1), 40 * 1024 * 1024);
 }

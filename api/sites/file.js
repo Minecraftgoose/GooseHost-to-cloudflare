@@ -3,12 +3,13 @@
 import { getUserId, isValidSlug } from '../utils/jwt.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
+import { normalizeSlug } from '../utils/site-quota.js';
 
 export async function handleGetFile(request, env, corsHeaders, slug) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  const actualSlug = slug.startsWith('md/') ? slug.replace('md/', '') : slug;
+  const actualSlug = normalizeSlug(slug);
 
   if (!isValidSlug(actualSlug)) {
     return jsonResp({ error: '站点名称无效' }, 400, corsHeaders);

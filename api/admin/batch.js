@@ -8,7 +8,7 @@
 // 删除仍严格复用上一轮修复的「先删 Storage 文件、成功后再删记录」逻辑。
 
 import { jsonResp } from '../utils/response.js';
-import { UUID_RE, requireAdminContext } from '../utils/admin-data.js';
+import { UUID_RE } from '../utils/admin-data.js';
 import {
   normalizeBanDuration, parseUserIds, parseSiteNames,
   MAX_BATCH_USERS, MAX_BATCH_BAN_USERS,
@@ -19,6 +19,7 @@ import {
 } from '../utils/delete-block.js';
 import { forgetSignupIps } from '../utils/signup-ip.js';
 import { readJson } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 const SELF_BLOCK = '不能封禁、解封或删除当前登录的管理员账号';
 
@@ -102,8 +103,7 @@ export async function batchSitesCore(supabase, env, body) {
 }
 
 export async function handleAdminBanUser(request, env, corsHeaders) {
-  const { denied, adminId } = await requireAdminContext(request, env, corsHeaders);
-  if (denied) return denied;
+  const adminId = getRequestUid(request);
 
   const body = await readBody(request);
   if (!body) return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
@@ -125,8 +125,7 @@ export async function handleAdminBanUser(request, env, corsHeaders) {
 }
 
 export async function handleAdminBatchUsers(request, env, corsHeaders) {
-  const { denied, adminId } = await requireAdminContext(request, env, corsHeaders);
-  if (denied) return denied;
+  const adminId = getRequestUid(request);
 
   const body = await readBody(request);
   if (!body) return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
@@ -142,8 +141,6 @@ export async function handleAdminBatchUsers(request, env, corsHeaders) {
 }
 
 export async function handleAdminBatchSites(request, env, corsHeaders) {
-  const { denied } = await requireAdminContext(request, env, corsHeaders);
-  if (denied) return denied;
 
   const body = await readBody(request);
   if (!body) return jsonResp({ error: '请求体无效' }, 400, corsHeaders);

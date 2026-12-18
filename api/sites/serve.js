@@ -4,6 +4,7 @@ import { marked } from 'marked';
 import { makeSupabaseAnon, storageUrl } from '../utils/supabase.js';
 import { runInBackground } from '../utils/request-context.js';
 import { callRpc } from '../utils/rpc.js';
+import { normalizeSlug } from '../utils/site-quota.js';
 
 // 配置 marked 生成 URL-safe 的 heading ID
 marked.use({
@@ -145,8 +146,7 @@ export function notFound(msg) {
 export async function handleServeSite(request, env, corsHeaders, slug) {
   const supabase = makeSupabaseAnon(env);
 
-  // 兼容旧格式：slug 带 md/ 前缀时剥掉
-  const actualSlug = slug.startsWith('md/') ? slug.replace('md/', '') : slug;
+  const actualSlug = normalizeSlug(slug);
 
   const { data: site, error: siteError } = await supabase
     .from('gh_site')

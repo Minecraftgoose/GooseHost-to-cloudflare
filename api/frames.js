@@ -3,7 +3,6 @@
 // 扣币与发货由 frame_purchase 函数在单个事务里完成，Worker 不自己算余额。
 
 import { getUserId, isApiKeyRequest, getAdminRole } from './utils/jwt.js';
-import { checkRateLimit } from './utils/rate-limit.js';
 import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
 import { ensureProfile } from './play/util.js';
@@ -128,8 +127,6 @@ export async function handleFramesMine(request, env, corsHeaders) {
 export async function handleFramePurchase(request, env, corsHeaders) {
   const auth = await sessionUid(request, env, corsHeaders);
   if (auth.err) return auth.err;
-  const rl = await checkRateLimit(request, env, 'coin_purchase');
-  if (!rl.allowed) return jsonResp({ error: '操作过于频繁，请稍后再试' }, 429, corsHeaders);
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;
   const body = __b.body;
@@ -150,8 +147,6 @@ export async function handleFramePurchase(request, env, corsHeaders) {
 export async function handleFrameEquip(request, env, corsHeaders) {
   const auth = await sessionUid(request, env, corsHeaders);
   if (auth.err) return auth.err;
-  const rl = await checkRateLimit(request, env, 'me_update');
-  if (!rl.allowed) return jsonResp({ error: '操作过于频繁，请稍后再试' }, 429, corsHeaders);
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;
   const body = __b.body;

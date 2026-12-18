@@ -11,9 +11,7 @@ import { jsonResp } from '../utils/response.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
-import {
-  requireAdmin, requireWriteAdmin, publicUser, siteView, getUserBriefs,
-} from '../utils/admin-data.js';
+import { publicUser, siteView, getUserBriefs } from '../utils/admin-data.js';
 import { readBody } from '../utils/guard.js';
 
 // 宽松校验：支持中文、字母、数字、_ - . ~ /，长度 1~128
@@ -37,8 +35,6 @@ async function readText(env, path) {
 }
 
 export async function handleAdminSiteDetail(request, env, corsHeaders, slugEncoded) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   const slug = decodeSlug(slugEncoded);
   if (!isValidSlugWithSlash(slug)) {
@@ -103,8 +99,6 @@ export async function handleAdminSiteDetail(request, env, corsHeaders, slugEncod
 
 // 后台改站点内容也算写入口：管理员凭证一旦失陷，这里是能直接落恶意页面的路径。
 export async function handleAdminSiteUpdate(request, env, corsHeaders, slugEncoded) {
-  const denied = await requireWriteAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   const slug = decodeSlug(slugEncoded);
   if (!isValidSlugWithSlash(slug)) {

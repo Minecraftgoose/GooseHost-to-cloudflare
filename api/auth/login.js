@@ -1,20 +1,10 @@
 // ===== 代理登录 =====
 
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
 import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
 import { readBody } from '../utils/guard.js';
 
 export async function handleLogin(request, env, corsHeaders) {
-  const rl_ip = await checkRateLimit(request, env, 'login');
-  if (!rl_ip.allowed) {
-    return jsonResp({
-      error: rl_ip.locked
-        ? `操作过于频繁，请在 ${Math.ceil(rl_ip.resetIn / 60)} 分钟后重试`
-        : `请求过于频繁，请在 ${Math.ceil(rl_ip.resetIn)} 秒后重试`,
-      retryAfter: Math.ceil(rl_ip.resetIn)
-    }, 429, corsHeaders);
-  }
 
   {
     const __b = await readBody(request, corsHeaders);

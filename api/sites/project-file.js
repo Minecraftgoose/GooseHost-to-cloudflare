@@ -7,66 +7,7 @@ import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { readBody } from '../utils/guard.js';
-
-const ALLOWED_EXTS = new Set([
-  'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
-  'json', 'txt', 'text', 'svg', 'xml', 'yml', 'yaml', 'toml',
-  'ini', 'conf', 'cfg', 'csv', 'ts', 'tsx', 'jsx', 'py',
-  'c', 'cpp', 'cc', 'h', 'hpp', 'java', 'go', 'rs',
-  'sh', 'bash', 'zsh', 'vue', 'svelte', 'wasm'
-]);
-
-const MIME = {
-  html: 'text/html; charset=utf-8',
-  htm: 'text/html; charset=utf-8',
-  css: 'text/css; charset=utf-8',
-  js: 'text/javascript; charset=utf-8',
-  mjs: 'text/javascript; charset=utf-8',
-  cjs: 'text/javascript; charset=utf-8',
-  md: 'text/markdown; charset=utf-8',
-  markdown: 'text/markdown; charset=utf-8',
-  json: 'application/json; charset=utf-8',
-  txt: 'text/plain; charset=utf-8',
-  text: 'text/plain; charset=utf-8',
-  svg: 'image/svg+xml',
-  xml: 'application/xml; charset=utf-8',
-  yml: 'text/plain; charset=utf-8',
-  yaml: 'text/plain; charset=utf-8',
-  toml: 'text/plain; charset=utf-8',
-  ini: 'text/plain; charset=utf-8',
-  conf: 'text/plain; charset=utf-8',
-  cfg: 'text/plain; charset=utf-8',
-  csv: 'text/plain; charset=utf-8',
-  ts: 'text/plain; charset=utf-8',
-  tsx: 'text/plain; charset=utf-8',
-  jsx: 'text/plain; charset=utf-8',
-  py: 'text/plain; charset=utf-8',
-  c: 'text/plain; charset=utf-8',
-  cpp: 'text/plain; charset=utf-8',
-  cc: 'text/plain; charset=utf-8',
-  h: 'text/plain; charset=utf-8',
-  hpp: 'text/plain; charset=utf-8',
-  java: 'text/plain; charset=utf-8',
-  go: 'text/plain; charset=utf-8',
-  rs: 'text/plain; charset=utf-8',
-  sh: 'text/plain; charset=utf-8',
-  bash: 'text/plain; charset=utf-8',
-  zsh: 'text/plain; charset=utf-8',
-  vue: 'text/plain; charset=utf-8',
-  svelte: 'text/plain; charset=utf-8',
-  wasm: 'application/wasm',
-};
-
-function isSafePath(p) {
-  if (!p || p.startsWith('/') || p.includes('\\')) return false;
-  return !p.split('/').includes('..');
-}
-
-function checkExt(path) {
-  const dot = path.lastIndexOf('.');
-  const ext = dot === -1 ? '' : path.slice(dot + 1).toLowerCase();
-  return ALLOWED_EXTS.has(ext);
-}
+import { MIME, isSafePath, checkExt, extOf } from '../utils/project-common.js';
 
 async function authSite(env, request, slug, corsHeaders) {
   const userId = await getUserId(request, env);
@@ -139,7 +80,7 @@ export async function handlePutProjectFile(request, env, corsHeaders, slug, relP
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      'Content-Type': MIME[rel.split('.').pop().toLowerCase()] || 'application/octet-stream',
+      'Content-Type': MIME[extOf(rel)] || 'application/octet-stream',
       'x-upsert': 'true',
     },
     body: content,

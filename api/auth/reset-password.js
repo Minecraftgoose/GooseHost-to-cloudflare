@@ -1,14 +1,9 @@
 // ===== 重置密码：用邮件里的 token 设置新密码 =====
 
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
 
 export async function handleResetPassword(request, env, corsHeaders) {
-  const rl = await checkRateLimit(request, env, 'reset');
-  if (!rl.allowed) {
-    return jsonResp({ error: `请求过于频繁，请在 ${Math.ceil(rl.resetIn / 60)} 分钟后重试` }, 429, corsHeaders);
-  }
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;

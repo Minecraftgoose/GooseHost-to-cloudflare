@@ -9,7 +9,6 @@
 //       不接受「用 API Key 再创建 API Key」—— 避免凭证被拿去自我增殖。
 
 import { jsonResp } from '../utils/response.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { getUserId, isApiKeyRequest } from '../utils/jwt.js';
 import {
   createUserKey,
@@ -19,20 +18,12 @@ import {
 } from '../utils/apikey.js';
 import { readBody } from '../utils/guard.js';
 
-/** 管理类操作：每 IP 每分钟 10 次 */
-const RL_ACTION = 'token_manage';
-
 async function currentUserId(request, env) {
   return await getUserId(request, env);
 }
 
 // GET /api/tokens
 export async function handleListTokens(request, env, corsHeaders) {
-  const rl = await checkRateLimit(request, env, RL_ACTION);
-  if (!rl.allowed) {
-    return jsonResp({ error: '请求过于频繁，请稍后重试' }, 429, corsHeaders);
-  }
-
   // 不允许用 API Key 管理 API Key
   if (isApiKeyRequest(request)) {
     return jsonResp({ error: '管理 API Key 需使用登录会话' }, 403, corsHeaders);
@@ -47,11 +38,6 @@ export async function handleListTokens(request, env, corsHeaders) {
 
 // POST /api/tokens  body: { name?: string }
 export async function handleCreateToken(request, env, corsHeaders) {
-  const rl = await checkRateLimit(request, env, RL_ACTION);
-  if (!rl.allowed) {
-    return jsonResp({ error: '请求过于频繁，请稍后重试' }, 429, corsHeaders);
-  }
-
   if (isApiKeyRequest(request)) {
     return jsonResp({ error: '创建 API Key 需使用登录会话' }, 403, corsHeaders);
   }
@@ -89,11 +75,6 @@ export async function handleCreateToken(request, env, corsHeaders) {
 
 // DELETE /api/tokens/:id
 export async function handleRevokeToken(request, env, corsHeaders, keyId) {
-  const rl = await checkRateLimit(request, env, RL_ACTION);
-  if (!rl.allowed) {
-    return jsonResp({ error: '请求过于频繁，请稍后重试' }, 429, corsHeaders);
-  }
-
   if (isApiKeyRequest(request)) {
     return jsonResp({ error: '吊销 API Key 需使用登录会话' }, 403, corsHeaders);
   }

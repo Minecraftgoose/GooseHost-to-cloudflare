@@ -12,7 +12,7 @@
 
 import { jsonResp } from '../utils/response.js';
 import { makeSupabase } from '../utils/supabase.js';
-import { requireAdmin, requireWriteAdmin, rpc } from '../utils/admin-data.js';
+import { rpc } from '../utils/admin-data.js';
 import { publishSnapshot } from '../utils/block-publish.js';
 import {
   normalizeRule, hitsSafeList, peekBlockSnapshot,
@@ -26,12 +26,6 @@ async function readBody(request) {
 
 export async function handleAdminBlockRules(request, env, corsHeaders, subPath) {
   const method = request.method;
-  // GET 看规则 / 命中日志：只读管理员放行；其余（新增、编辑、删除、refresh）一律要写权限。
-  const denied = method === 'GET'
-    ? await requireAdmin(request, env, corsHeaders)
-    : await requireWriteAdmin(request, env, corsHeaders);
-  if (denied) return denied;
-
   const supabase = makeSupabase(env);
 
   try {

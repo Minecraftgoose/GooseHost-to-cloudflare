@@ -2,7 +2,7 @@
 
 import { jsonResp } from '../utils/response.js';
 import { makeSupabase } from '../utils/supabase.js';
-import { requireAdmin, requireWriteAdmin } from '../utils/admin-data.js';
+
 import { readBody } from '../utils/guard.js';
 
 // GET /api/announcement - 公开：当前生效公告
@@ -26,8 +26,6 @@ export async function handleGetAnnouncement(request, env, corsHeaders) {
 
 // GET /api/admin/announcement - 管理员：当前公告 + 最近历史
 export async function handleAdminGetAnnouncement(request, env, corsHeaders) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   try {
     const supabase = makeSupabase(env);
@@ -47,8 +45,6 @@ export async function handleAdminGetAnnouncement(request, env, corsHeaders) {
 // POST /api/admin/announcement - 发布 / 清除
 // body: { action: 'set' | 'clear', content?: string }
 export async function handleAdminAnnouncement(request, env, corsHeaders) {
-  const denied = await requireWriteAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;

@@ -249,19 +249,6 @@ export async function evaluateBlock(request, env, pathname, pathParts) {
   return { mode: rule.mode, rule, kind: 'ip', ip };
 }
 
-/**
- * 注册入口用：邮箱后缀判定。只拦新注册，已有账号的封禁走 Supabase ban_duration。
- * @returns {Promise<{mode:string, rule:object}|null>}
- */
-export async function evaluateEmail(request, env, email) {
-  const snap = await loadBlockSnapshot(env, request);
-  if (!snap.rules || !snap.rules.length) return null;
-  const compiled = compileSnapshot(snap);
-  const rule = matchEmail(email, compiled);
-  if (!rule) return null;
-  return { mode: rule.mode, rule };
-}
-
 /** 归一化规则输入，管理接口与自测共用 */
 export function normalizeRule(input) {
   const kind = String(input?.kind || '').trim();

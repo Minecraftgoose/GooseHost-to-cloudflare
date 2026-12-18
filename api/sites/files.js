@@ -9,13 +9,13 @@ import { getUserId } from '../utils/jwt.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
-import { QUOTA_COLUMNS, quotaFor } from '../utils/site-quota.js';
+import { QUOTA_COLUMNS, quotaFor, normalizeSlug } from '../utils/site-quota.js';
 
 export async function handleSiteFiles(request, env, corsHeaders, slug) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  const actualSlug = slug.startsWith('md/') ? slug.replace('md/', '') : slug;
+  const actualSlug = normalizeSlug(slug);
 
   try {
     const supabase = makeSupabase(env);

@@ -2,10 +2,9 @@
 // 发币与扣币都在数据库函数内完成，Worker 只传用户与参数。
 
 import { getUserId, isApiKeyRequest, getAdminRole } from './utils/jwt.js';
-import { checkRateLimit } from './utils/rate-limit.js';
 import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
-import { QUOTA_COLUMNS, quotaFor, pricingFrom, remainingCoins, previewQuota } from './utils/site-quota.js';
+import { QUOTA_COLUMNS, quotaFor, pricingFrom, remainingCoins, previewQuota, normalizeSlug } from './utils/site-quota.js';
 import { safeUserBriefs, withUserBriefs, searchableUserText, memoryPagination } from './utils/admin-data.js';
 import { callRpc } from './utils/rpc.js';
 import { readBody } from './utils/guard.js';
@@ -102,10 +101,6 @@ export async function handleCoinCreateOptions(request, env, corsHeaders) {
 export async function handleCoinCheckin(request, env, corsHeaders) {
   const auth = await sessionUid(request, env, corsHeaders);
   if (auth.err) return auth.err;
-  const rl = await checkRateLimit(request, env, 'coin_checkin');
-  if (!rl.allowed) {
-    return jsonResp({ error: '操作过于频繁，请稍后再试' }, 429, corsHeaders);
-  }
   try {
     const r = await callCoinRpc(env, 'coin_checkin', { p_uid: auth.uid, p_day: todayCN() });
     if (r?.error) return jsonResp({ error: r.error }, 400, corsHeaders);
@@ -118,7 +113,7 @@ export async function handleCoinCheckin(request, env, corsHeaders) {
 export async function handleCoinQuota(request, env, corsHeaders, slug) {
   const auth = await sessionUid(request, env, corsHeaders);
   if (auth.err) return auth.err;
-  const name = String(slug || '').replace(/^md\//, '');
+  const name = normalizeSlug(slug);
   if (!name) return jsonResp({ error: '缺少站点名称' }, 400, corsHeaders);
   try {
     const supabase = makeSupabase(env);
@@ -147,14 +142,10 @@ export async function handleCoinQuota(request, env, corsHeaders, slug) {
 export async function handleCoinPurchase(request, env, corsHeaders) {
   const auth = await sessionUid(request, env, corsHeaders);
   if (auth.err) return auth.err;
-  const rl = await checkRateLimit(request, env, 'coin_purchase');
-  if (!rl.allowed) {
-    return jsonResp({ error: '操作过于频繁，请稍后再试' }, 429, corsHeaders);
-  }
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;
   const body = __b.body;
-  const site = String(body?.site || '').replace(/^md\//, '').trim();
+  const site = normalizeSlug(body?.site);
   const coins = Number(body?.coins ?? body?.add_mb);
   if (body?.sku && body.sku !== 'site_quota') {
     return jsonResp({ error: '该商品暂未上架' }, 400, corsHeaders);

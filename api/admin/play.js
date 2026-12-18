@@ -8,10 +8,7 @@
 
 import { jsonResp } from '../utils/response.js';
 import { makeSupabase } from '../utils/supabase.js';
-import {
-  requireAdmin, requireWriteAdmin, pager, cleanSearch, pagePayload,
-  getUserBriefs,
-} from '../utils/admin-data.js';
+import { pager, cleanSearch, pagePayload, getUserBriefs } from '../utils/admin-data.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SEARCH_SCAN = 500;   // 搜索模式下的最大候选集，避免内存无界
@@ -62,8 +59,6 @@ function safeCount(promise, label) {
 }
 
 export async function handleAdminPlayPosts(request, env, corsHeaders) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   const sp = new URL(request.url).searchParams;
   const { limit, offset, page } = pager(sp, { defLimit: 25, maxLimit: 100 });
@@ -122,8 +117,6 @@ export async function handleAdminPlayPosts(request, env, corsHeaders) {
 }
 
 export async function handleAdminPlayComments(request, env, corsHeaders) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   const sp = new URL(request.url).searchParams;
   const { limit, offset, page } = pager(sp, { defLimit: 25, maxLimit: 100 });
@@ -192,8 +185,6 @@ export async function handleAdminPlayComments(request, env, corsHeaders) {
 
 // GET /api/admin/play/post/:id - 帖子详情（含评论），供后台弹窗钻取
 export async function handleAdminPlayPostDetail(request, env, corsHeaders, postId) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   if (!postId || !ID_RE.test(postId)) {
     return jsonResp({ error: '无效的帖子ID' }, 400, corsHeaders);
@@ -241,8 +232,6 @@ export async function handleAdminPlayPostDetail(request, env, corsHeaders, postI
 }
 
 export async function handleAdminDeletePlayPost(request, env, corsHeaders, postId) {
-  const denied = await requireWriteAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   if (!postId || !ID_RE.test(postId)) {
     return jsonResp({ error: '无效的帖子ID' }, 400, corsHeaders);
@@ -278,8 +267,6 @@ export async function handleAdminDeletePlayPost(request, env, corsHeaders, postI
 }
 
 export async function handleAdminDeletePlayComment(request, env, corsHeaders, commentId) {
-  const denied = await requireWriteAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   if (!commentId || !ID_RE.test(commentId)) {
     return jsonResp({ error: '无效的评论ID' }, 400, corsHeaders);
@@ -316,8 +303,6 @@ export async function handleAdminDeletePlayComment(request, env, corsHeaders, co
 }
 
 export async function handleAdminPlayStats(request, env, corsHeaders) {
-  const denied = await requireAdmin(request, env, corsHeaders);
-  if (denied) return denied;
 
   try {
     const supabase = makeSupabase(env);

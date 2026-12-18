@@ -1,8 +1,8 @@
 // ===== 用户注册 =====
 
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
 import { assertEmailAllowed } from './email-guard.js';
+import { requireRateLimit } from '../utils/guard.js';
 import {
   duplicateEmailMessage, hasDuplicateEmailError, isObfuscatedSignup,
 } from '../utils/signup-guard.js';
@@ -12,18 +12,7 @@ import { readBody } from '../utils/guard.js';
 
 export async function handleRegister(request, env, corsHeaders) {
   // Check per-IP registration limit (5 per hour)
-  const rl_ip = await checkRateLimit(request, env, 'reg_ip');
-  if (!rl_ip.allowed) {
-    return jsonResp({ error: '注册过于频繁，请稍后再试' }, 429, corsHeaders);
-  }
   
-  const rl = await checkRateLimit(request, env, 'create');
-  if (!rl.allowed) {
-    return jsonResp({
-      error: `GooseHost被你的手速气死了，请在 ${Math.ceil((rl.resetIn || 60) / 60)} 分钟后重试`,
-      retryAfter: Math.ceil(rl.resetIn || 60)
-    }, 429, corsHeaders);
-  }
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;
@@ -55,10 +44,8 @@ export async function handleRegister(request, env, corsHeaders) {
     return jsonResp({ error: '昵称仅支持中英文、数字、下划线、空格和连字符' }, 400, corsHeaders);
   }
 
-  const rl_email = await checkRateLimit(request, env, 'reg_email', email);
-  if (!rl_email.allowed) {
-    return jsonResp({ error: '注册过于频繁，请稍后再试' }, 429, corsHeaders);
-  }
+  const __limited = await requireRateLimit(request, env, 'reg_email', email, corsHeaders);
+  if (__limited) return __limited;
 
   // 统一邮箱守卫：gh_block_rules 快照（支持后台增删 / observe 模式）+ 静态种子兜底
   const guard = await assertEmailAllowed(request, env, email);

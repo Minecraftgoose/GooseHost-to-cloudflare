@@ -1,7 +1,6 @@
 // ===== 注销账号 =====
 
 import { getUserId, isApiKeyRequest } from '../utils/jwt.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { removeSitesFiles } from '../utils/storage-cleanup.js';
@@ -17,10 +16,6 @@ export async function handleDeleteAccount(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  const rl = await checkRateLimit(request, env, 'delete_acct');
-  if (!rl.allowed) {
-    return jsonResp({ error: `操作过于频繁，请在 ${Math.ceil(rl.resetIn / 60)} 分钟后重试` }, 429, corsHeaders);
-  }
 
   try {
     const supabase = makeSupabase(env);
