@@ -268,7 +268,7 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
 }
 
 // GET /p/:slug/:path
-export async function handleServeProject(request, env, slug, subPath) {
+export async function handleServeProject(request, env, corsHeaders, slug, subPath) {
   const supabase = makeSupabase(env);
   const { data: site, error: siteError } = await supabase
     .from('gh_site')

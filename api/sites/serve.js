@@ -142,7 +142,7 @@ export function notFound(msg) {
   });
 }
 
-export async function handleServeSite(request, env, slug) {
+export async function handleServeSite(request, env, corsHeaders, slug) {
   const supabase = makeSupabaseAnon(env);
 
   // 兼容旧格式：slug 带 md/ 前缀时剥掉
