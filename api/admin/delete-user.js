@@ -11,6 +11,7 @@ import {
   collectDeleteContext, buildDeleteBlockRules, applyDeleteBlockRules,
 } from '../utils/delete-block.js';
 import { forgetSignupIps } from '../utils/signup-ip.js';
+import { readBody } from '../utils/guard.js';
 
 const SELF_BLOCK = '不能删除当前登录的管理员账号';
 
@@ -19,10 +20,9 @@ export async function handleAdminDeleteSite(request, env, corsHeaders) {
   const { denied } = await requireAdminContext(request, env, corsHeaders);
   if (denied) return denied;
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const siteName = String(body?.siteName || body?.slug || '').trim();
   if (!siteName) return jsonResp({ error: 'Missing siteName' }, 400, corsHeaders);
 
@@ -42,8 +42,9 @@ export async function handleAdminDeleteUser(request, env, corsHeaders, fallbackU
   const { denied, adminId } = await requireAdminContext(request, env, corsHeaders);
   if (denied) return denied;
 
-  let body = null;
-  try { body = await request.json(); } catch { /* 允许无 body 的 DELETE */ }
+  const __b = await readBody(request, corsHeaders, { allowEmpty: true });
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const targetUserId = String(body?.userId || fallbackUserId || '').trim();
 
   if (!targetUserId) return jsonResp({ error: 'Missing userId' }, 400, corsHeaders);

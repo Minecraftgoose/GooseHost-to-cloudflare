@@ -1,8 +1,9 @@
-﻿// ===== 代理登录 =====
+// ===== 代理登录 =====
 
 import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
 import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
+import { readBody } from '../utils/guard.js';
 
 export async function handleLogin(request, env, corsHeaders) {
   const rl_ip = await checkRateLimit(request, env, 'login');
@@ -15,8 +16,10 @@ export async function handleLogin(request, env, corsHeaders) {
     }, 429, corsHeaders);
   }
 
-  try {
-    const body = await request.json();
+  {
+    const __b = await readBody(request, corsHeaders);
+    if (__b.err) return __b.err;
+    const body = __b.body;
     const cap = requireCaptcha(env, body);
     if (cap) return jsonResp(cap, 400, corsHeaders);
     const { email, password } = body;
@@ -38,7 +41,5 @@ export async function handleLogin(request, env, corsHeaders) {
         ...corsHeaders
       }
     });
-  } catch {
-    return jsonResp({ error: '服务器错误' }, 500, corsHeaders);
   }
 }

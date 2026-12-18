@@ -17,6 +17,7 @@ import {
   revokeUserKey,
   MAX_KEYS_PER_USER
 } from '../utils/apikey.js';
+import { readBody } from '../utils/guard.js';
 
 /** 管理类操作：每 IP 每分钟 10 次 */
 const RL_ACTION = 'token_manage';
@@ -58,8 +59,9 @@ export async function handleCreateToken(request, env, corsHeaders) {
   const userId = await currentUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  let body = {};
-  try { body = await request.json(); } catch { /* 允许空 body */ }
+  const __b = await readBody(request, corsHeaders, { allowEmpty: true });
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const rawName = typeof body?.name === 'string' ? body.name.trim() : '';
   if (rawName.length > 40) {

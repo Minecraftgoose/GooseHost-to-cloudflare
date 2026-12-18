@@ -7,6 +7,7 @@
 
 import { getUserId } from '../utils/jwt.js';
 import { jsonResp } from '../utils/response.js';
+import { readBody } from '../utils/guard.js';
 
 const MAX_QUERY = 500;
 const DEFAULT_MAX_RESULTS = 5;
@@ -61,10 +62,9 @@ export async function handleAiSearch(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  let payload;
-  try { payload = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const payload = __b.body;
   const q = String((payload && payload.query) || '').trim().slice(0, MAX_QUERY);
   if (!q) return jsonResp({ error: 'query 不能为空' }, 400, corsHeaders);
 

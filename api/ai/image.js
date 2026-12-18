@@ -6,6 +6,7 @@
 
 import { getUserId, isApiKeyRequest } from '../utils/jwt.js';
 import { jsonResp } from '../utils/response.js';
+import { readBody } from '../utils/guard.js';
 
 const AGNES_BASE = 'https://api.agnes-ai.cn/v1';
 const DEFAULT_IMAGE_MODEL = 'agnes-image-2.1-flash';
@@ -32,10 +33,9 @@ export async function handleAiImage(request, env, corsHeaders) {
     return jsonResp({ error: '服务端未配置 AGNES_API_KEYS / AGNES_API_KEY' }, 500, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const prompt = String(body?.prompt || '').trim();
   if (!prompt) return jsonResp({ error: 'prompt 不能为空' }, 400, corsHeaders);

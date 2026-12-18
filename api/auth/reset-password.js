@@ -2,6 +2,7 @@
 
 import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
+import { readBody } from '../utils/guard.js';
 
 export async function handleResetPassword(request, env, corsHeaders) {
   const rl = await checkRateLimit(request, env, 'reset');
@@ -9,10 +10,9 @@ export async function handleResetPassword(request, env, corsHeaders) {
     return jsonResp({ error: `请求过于频繁，请在 ${Math.ceil(rl.resetIn / 60)} 分钟后重试` }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const token = (body?.token || '').trim();
   const password = body?.password || '';

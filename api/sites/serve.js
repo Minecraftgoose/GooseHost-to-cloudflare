@@ -1,8 +1,9 @@
-﻿// ===== 公共访问站点 =====
+// ===== 公共访问站点 =====
 
 import { marked } from 'marked';
 import { makeSupabaseAnon, storageUrl } from '../utils/supabase.js';
 import { runInBackground } from '../utils/request-context.js';
+import { callRpc } from '../utils/rpc.js';
 
 // 配置 marked 生成 URL-safe 的 heading ID
 marked.use({
@@ -28,6 +29,17 @@ marked.use({
 
 function escapeHtml(str) {
   return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/** marked 默认允许原始 HTML，这里剥离可执行标签与事件属性后再插入页面。 */
+function sanitizeMdHtml(html) {
+  return String(html)
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<(object|embed|link|meta|base|form)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action|formaction)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"')
+    .replace(/srcdoc\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
 }
 
 function render404Page(msg) {
@@ -163,20 +175,12 @@ export async function handleServeSite(request, env, slug) {
 
   // 计数与页面内容无关：用 ctx.waitUntil 放到响应之后，不再计入 TTFB。
   // runInBackground 在没有 ctx 的运行时会退化为 await，任务不会丢。
-  await runInBackground(request, () => fetch(`${env.SUPABASE_URL}/rest/v1/rpc/increment_visit`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ p_name: actualSlug }),
-  }));
+  await runInBackground(request, () => callRpc(env, 'increment_visit', { p_name: actualSlug }));
 
   const content = await storageRes.text();
 
   if (isMdSite) {
-    const body = marked.parse(content);
+    const body = sanitizeMdHtml(marked.parse(content));
     const title = escapeHtml(actualSlug) + ' - GooseHost';
     const html = `<!DOCTYPE html>
 <html lang="zh-CN">

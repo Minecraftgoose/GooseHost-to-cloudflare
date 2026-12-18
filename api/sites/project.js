@@ -12,6 +12,8 @@ import { QUOTA_COLUMNS, zipB64Limit, MAX_PROJECT_FILES } from '../utils/site-quo
 import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
 import { listAllFileItems, removePaths } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse, textFilesFromProject } from '../utils/site-guard.js';
+import { callRpc } from '../utils/rpc.js';
+import { inspectZip } from '../utils/zip.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -82,15 +84,8 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
   const buyCoins = parseCreateCoins(body);
   if (buyCoins < 0) return jsonResp({ error: '扩容鹅币数无效' }, 400, corsHeaders);
 
-  const zipB64 = body?.zip || '';
+  const zipB64 = String(body?.zip || '');
   if (!zipB64) return jsonResp({ error: '缺少 zip 数据' }, 400, corsHeaders);
-
-  let zipData;
-  try {
-    zipData = b64ToBytes(zipB64);
-  } catch {
-    return jsonResp({ error: 'zip 数据解码失败' }, 400, corsHeaders);
-  }
 
   try {
     const supabase = makeSupabase(env);
@@ -110,47 +105,63 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     let finalQuota = plannedQuota;
     let purchaseDone = false;
     let purchaseResult = null;
-    if (zipData.length > zipB64Limit(plannedQuota)) {
+
+    // 解码前：base64 字符数直接对照额度，不先分配任何字节数组。
+    if (zipB64.length > zipB64Limit(plannedQuota)) {
       return jsonResp({ error: `压缩包过大（超过 ${plannedQuota.totalKb}KB 额度）` }, 400, corsHeaders);
+    }
+    let zipData;
+    try { zipData = b64ToBytes(zipB64); }
+    catch { return jsonResp({ error: 'zip 数据解码失败' }, 400, corsHeaders); }
+
+    // 解压前：只读中央目录做文件数 / 路径 / 类型 / 声明总大小校验。
+    let manifest;
+    try { manifest = inspectZip(zipData); }
+    catch (e) { return jsonResp({ error: e.message }, 400, corsHeaders); }
+
+    const checked = [];
+    let declaredTotal = 0;
+    let hasIndex = false;
+    for (const it of manifest) {
+      if (it.name.endsWith('/') || it.size === 0) continue;
+      if (!isSafePath(it.name)) return jsonResp({ error: `非法路径: ${it.name}` }, 400, corsHeaders);
+      const dot = it.name.lastIndexOf('.');
+      const ext = dot === -1 ? '' : it.name.slice(dot + 1).toLowerCase();
+      if (!ALLOWED_EXTS.has(ext)) {
+        return jsonResp({ error: `不允许的文件类型: ${it.name}（仅支持代码/文本文件）` }, 400, corsHeaders);
+      }
+      if (checked.length >= MAX_PROJECT_FILES) {
+        return jsonResp({ error: `文件数量超过 ${MAX_PROJECT_FILES} 个` }, 400, corsHeaders);
+      }
+      declaredTotal += it.size;
+      if (declaredTotal > plannedQuota.totalBytes) {
+        return jsonResp({ error: `解压后总大小超过 ${plannedQuota.totalKb}KB` }, 400, corsHeaders);
+      }
+      if (it.name === 'index.html' || it.name === 'index.md') hasIndex = true;
+      checked.push(it.name);
+    }
+    if (!checked.length) return jsonResp({ error: '压缩包为空' }, 400, corsHeaders);
+    if (!hasIndex) {
+      return jsonResp({ error: '压缩包内需要有 index.html 或 index.md 作为入口' }, 400, corsHeaders);
     }
 
     let files;
-    try {
-      files = unzipSync(zipData);
-    } catch {
-      return jsonResp({ error: 'zip 解压失败，请确认是有效的 zip 文件' }, 400, corsHeaders);
-    }
+    try { files = unzipSync(zipData); }
+    catch { return jsonResp({ error: 'zip 解压失败，请确认是有效的 zip 文件' }, 400, corsHeaders); }
 
-    const entries = Object.entries(files);
-    if (!entries.length) return jsonResp({ error: '压缩包为空' }, 400, corsHeaders);
-
+    // 实际解压结果二次核对，防止中央目录声明值被伪造。
     const toUpload = [];
     let total = 0;
-    let hasIndex = false;
-
-    for (const [path, data] of entries) {
-      if (data.length === 0) continue;
-      if (!isSafePath(path)) {
-        return jsonResp({ error: `非法路径: ${path}` }, 400, corsHeaders);
-      }
-      const dot = path.lastIndexOf('.');
-      const ext = dot === -1 ? '' : path.slice(dot + 1).toLowerCase();
-      if (!ALLOWED_EXTS.has(ext)) {
-        return jsonResp({ error: `不允许的文件类型: ${path}（仅支持代码/文本文件）` }, 400, corsHeaders);
-      }
-      if (toUpload.length >= MAX_PROJECT_FILES) {
-        return jsonResp({ error: `文件数量超过 ${MAX_PROJECT_FILES} 个` }, 400, corsHeaders);
+    for (const path of checked) {
+      const data = files[path];
+      if (!(data instanceof Uint8Array)) {
+        return jsonResp({ error: 'zip 内容与目录不一致' }, 400, corsHeaders);
       }
       total += data.length;
       if (total > plannedQuota.totalBytes) {
         return jsonResp({ error: `解压后总大小超过 ${plannedQuota.totalKb}KB` }, 400, corsHeaders);
       }
-      if (path === 'index.html' || path === 'index.md') hasIndex = true;
       toUpload.push([path, data]);
-    }
-
-    if (!hasIndex) {
-      return jsonResp({ error: '压缩包内需要有 index.html 或 index.md 作为入口' }, 400, corsHeaders);
     }
 
     // 双层内容检测：zip 内所有文本文件一起判，二进制/wasm 跳过。
@@ -307,15 +318,7 @@ export async function handleServeProject(request, env, slug, subPath) {
 
     if (cand === 'index.html' || cand === 'index.md') {
       // 与页面内容无关的计数：放到响应之后，不计入 TTFB
-      await runInBackground(request, () => fetch(`${env.SUPABASE_URL}/rest/v1/rpc/increment_visit`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ p_name: slug }),
-      }));
+      await runInBackground(request, () => callRpc(env, 'increment_visit', { p_name: slug }));
     }
     const dot = cand.lastIndexOf('.');
     const ext = dot === -1 ? '' : cand.slice(dot + 1).toLowerCase();

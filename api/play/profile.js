@@ -7,6 +7,7 @@ import { jsonResp } from '../utils/response.js';
 import {
   ensureProfile, publicProfile, decoratePosts, pageParams, cleanText, optionalUserId
 } from './util.js';
+import { readBody } from '../utils/guard.js';
 
 // GET /api/play/profile/:id - 用户主页（公开）
 export async function handlePlayGetProfile(request, env, corsHeaders, userId) {
@@ -112,10 +113,9 @@ export async function handlePlayFollow(request, env, corsHeaders) {
     return jsonResp({ error: `操作过于频繁，请在 ${Math.ceil(rl.resetIn)} 秒后重试` }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const targetId = cleanText(body?.user_id, 64);
   if (!targetId) return jsonResp({ error: '缺少 user_id' }, 400, corsHeaders);
   if (targetId === userId) return jsonResp({ error: '不能关注自己' }, 400, corsHeaders);

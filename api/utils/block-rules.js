@@ -24,17 +24,15 @@ export async function loadBlockSnapshot(env, request) {
   const p = (async () => {
     const kv = env?.RATE_LIMIT_KV;
     if (!kv || typeof kv.get !== 'function') {
-      console.warn('[block] RATE_LIMIT_KV 未绑定，封锁规则暂不生效');
-      return EMPTY;
+      throw new Error('RATE_LIMIT_KV 未绑定，访问控制规则暂不可用');
     }
     try {
       const raw = await kv.get(BLOCK_SNAPSHOT_KEY, 'json');
       if (!raw || !Array.isArray(raw.rules)) return EMPTY;
       return raw;
     } catch (err) {
-      // fail-open 但留痕：旧版 rate-limit.js 的 catch(_) {} 就是这么把限流弄没的
-      console.error('[block] 快照读取失败（本次放行）:', err?.message || err);
-      return EMPTY;
+      console.error('[block] 快照读取失败，拒绝本次请求:', err?.message || err);
+      throw new Error('访问控制规则暂不可用，请稍后重试');
     }
   })();
   if (request) memo.set(request, p);
@@ -137,8 +135,12 @@ export function parseCidr(value) {
   return { bits: ip.bits, prefix, net: shift === 0n ? ip.num : ip.num >> shift };
 }
 
-/** 预编译快照，避免每个请求重复解析几百条规则 */
+const compiledCache = new WeakMap();
+
+/** 预编译快照；同一快照对象在本 isolate 内只编译一次 */
 export function compileSnapshot(snap) {
+  const hit = snap && typeof snap === 'object' ? compiledCache.get(snap) : null;
+  if (hit) return hit;
   const out = { version: snap?.version || 0, ips: new Map(), cidrs: [], domains: new Map(), emails: new Map() };
   for (const r of (snap?.rules || [])) {
     if (r.mode !== 'block' && r.mode !== 'observe') continue;
@@ -157,6 +159,7 @@ export function compileSnapshot(snap) {
       if (c) out.cidrs.push({ ...c, rule: r });
     }
   }
+  if (snap && typeof snap === 'object') compiledCache.set(snap, out);
   return out;
 }
 

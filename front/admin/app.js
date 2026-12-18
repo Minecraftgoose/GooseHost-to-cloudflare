@@ -11,7 +11,7 @@
  *   #/sites            站点列表
  *   #/play             广场（帖子 / 评论）
  *   #/announcement     公告
- *   #/tools            同步邮箱 / 孤儿清理
+ *   #/tools            Storage 孤儿文件清理
  *
  * 数据来源：后端按 Supabase Auth Admin API 重写，用户字段直接来自 user 对象。
  * 会话：沿用全站 /auth-session.js 的 GHAuth.apiFetch（带自动续期与跨标签页锁）。
@@ -29,7 +29,7 @@
     // 之前全站统一 15s（写死在 auth-session.js），响应还没回来前端就报「请求超时」，
     // 但删除其实已经在服务端完成——刷新就能看到。这里给慢接口 3 分钟。
     const LONG_TIMEOUT_MS = 180000;
-    const LONG_TIMEOUT_RE = /^\/api\/admin\/(batch-sites|batch-users|delete-site|delete-user|ban-user|cleanup-orphans|sync-emails)/;
+    const LONG_TIMEOUT_RE = /^\/api\/admin\/(batch-sites|batch-users|delete-site|delete-user|ban-user|cleanup-orphans)/;
 
     // 当前账号的管理员角色：'write' | 'readonly' | null。
     // 由 init() 从 /api/me 拉取后赋值；服务端才是真正的权限边界，这里只做体验与兜底。
@@ -1239,18 +1239,13 @@
     }
 
     /* ------------------------------------------------------------------
-     * 工具：同步邮箱 / 孤儿清理
+     * 工具：Storage 孤儿文件清理
      * ------------------------------------------------------------------ */
 
     async function renderTools(token) {
         setCrumb([{ text: '工具' }]);
         const t = state.tools;
         let html = pageHead('fa-screwdriver-wrench', '维护工具', '兼容旧数据与 Storage 孤儿文件清理', refreshBtn());
-        html += cardPadded('fa-address-book', '同步邮箱映射',
-            `<p class="gh-note">后台展示已直接使用 Supabase Auth Admin API，不再依赖 <code>admin/email-map.json</code>。` +
-            `此操作仅用于刷新注册/销号等旧逻辑仍在使用的兼容映射文件（按官方 listUsers 全量分页）。</p>`,
-            `<button class="gh-btn" data-action="sync-emails"><i class="fas fa-rotate"></i> 立即同步</button>`);
-
         const result = t.result;
         let resultHtml = '';
         if (result) {
@@ -1910,14 +1905,6 @@
                     confirmText: '清除', danger: false,
                     onConfirm: () => afterWrite(() => post('/api/admin/announcement', { action: 'clear' }), '公告已清除'),
                 });
-                break;
-            }
-            case 'sync-emails': {
-                try {
-                    const d = await post('/api/admin/sync-emails', {});
-                    forceRefresh = true;
-                    toast(`同步完成，共 ${fmtNum(d.count)} 个邮箱${d.truncated ? '（已达扫描上限）' : ''}`, 'success');
-                } catch (e) { toast(e.message, 'error'); }
                 break;
             }
             case 'orphan-preview': {

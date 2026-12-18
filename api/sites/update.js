@@ -2,22 +2,20 @@
 
 import { marked } from 'marked';
 import { getUserId, isValidSlug } from '../utils/jwt.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
+import { readBody } from '../utils/guard.js';
 
 export async function handleUpdate(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  await checkRateLimit(request, env, 'update');
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const slug = (body?.slug || '').trim();
   const htmlInput = body?.html || '';

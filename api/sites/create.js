@@ -4,13 +4,13 @@ import { marked } from 'marked';
 import { getUserId, isValidSlug } from '../utils/jwt.js';
 import { checkRateLimit, getClientIP } from '../utils/rate-limit.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
-import { fetchEmailMap, saveEmailMap } from '../utils/email-map.js';
 import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { QUOTA_COLUMNS, utf8Bytes } from '../utils/site-quota.js';
 import { parseCreateCoins, planCreateQuota, applyCreateQuota } from '../utils/create-quota.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { handleCreateProject } from './project.js';
+import { readBody } from '../utils/guard.js';
 
 export async function handleCreate(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
@@ -34,10 +34,11 @@ export async function handleCreate(request, env, corsHeaders) {
     return jsonResp({ error: '建站过于频繁，请稍后再试', retryAfter: Math.ceil(rlUser.resetIn) }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  // project 站点走 base64 zip，上限与 zipB64Limit 的最大值一致；
+  // 具体额度仍在 project.js 解码前按站点额度二次校验。
+  const __b = await readBody(request, corsHeaders, { limit: 40 * 1024 * 1024 });
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const buyCoins = parseCreateCoins(body);
   if (buyCoins < 0) return jsonResp({ error: '扩容鹅币数无效' }, 400, corsHeaders);

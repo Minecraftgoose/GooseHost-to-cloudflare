@@ -9,6 +9,7 @@ import { jsonResp } from './utils/response.js';
 import { ensureProfile } from './play/util.js';
 import { callCoinRpc } from './coins.js';
 import { safeUserBriefs, withUserBriefs, searchableUserText, memoryPagination } from './utils/admin-data.js';
+import { readBody } from './utils/guard.js';
 
 const FRAME_FIELDS = 'id, name, description, tag, price, image_url, thumb_url, inner_ratio, enabled, sort, created_at, updated_at';
 
@@ -129,10 +130,9 @@ export async function handleFramePurchase(request, env, corsHeaders) {
   if (auth.err) return auth.err;
   const rl = await checkRateLimit(request, env, 'coin_purchase');
   if (!rl.allowed) return jsonResp({ error: '操作过于频繁，请稍后再试' }, 429, corsHeaders);
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const frameId = cleanText(body?.frame_id ?? body?.frameId, 32).toLowerCase();
   if (!frameId) return jsonResp({ error: '缺少款式 ID' }, 400, corsHeaders);
   try {
@@ -152,10 +152,9 @@ export async function handleFrameEquip(request, env, corsHeaders) {
   if (auth.err) return auth.err;
   const rl = await checkRateLimit(request, env, 'me_update');
   if (!rl.allowed) return jsonResp({ error: '操作过于频繁，请稍后再试' }, 429, corsHeaders);
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const frameId = cleanText(body?.frame_id ?? body?.frameId, 32).toLowerCase();
   try {
     await ensureProfile(env, auth.uid);
@@ -265,10 +264,9 @@ export async function handleAdminFrameOwners(request, env, corsHeaders) {
 export async function handleAdminFrameSave(request, env, corsHeaders) {
   const role = await getAdminRole(request, env);
   if (role !== 'write') return jsonResp({ error: '仅可写管理员可修改头像框' }, 403, corsHeaders);
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const parsed = parseFrameRow(body, false);
   if (parsed.error) return jsonResp({ error: parsed.error }, 400, corsHeaders);
   try {
@@ -286,10 +284,9 @@ export async function handleAdminFrameSave(request, env, corsHeaders) {
 export async function handleAdminFrameDelete(request, env, corsHeaders) {
   const role = await getAdminRole(request, env);
   if (role !== 'write') return jsonResp({ error: '仅可写管理员可删除头像框' }, 403, corsHeaders);
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const id = cleanText(body?.id, 32).toLowerCase();
   if (!id) return jsonResp({ error: '缺少款式 ID' }, 400, corsHeaders);
   try {

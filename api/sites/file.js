@@ -1,7 +1,6 @@
 // ===== 获取站点文件内容 =====
 
 import { getUserId, isValidSlug } from '../utils/jwt.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 
@@ -15,7 +14,6 @@ export async function handleGetFile(request, env, corsHeaders, slug) {
     return jsonResp({ error: '站点名称无效' }, 400, corsHeaders);
   }
 
-  await checkRateLimit(request, env, 'rapid');
 
   try {
     const supabase = makeSupabase(env);

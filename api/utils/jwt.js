@@ -88,7 +88,8 @@ async function getUserId(request, env) {
   // ---- 路径 2：Supabase 会话 JWT（在线校验 + 短时结果复用） ----
   const supabaseUrl = (env.SUPABASE_URL || '').replace(/\/$/, '');
   if (!supabaseUrl) {
-    return decodeJWTPayload(token)?.sub || null;
+    console.error('[jwt] SUPABASE_URL 未配置，拒绝凭证校验');
+    return null;
   }
 
   const ttl = verifyTtl(env);

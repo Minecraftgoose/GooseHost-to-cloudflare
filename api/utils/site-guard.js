@@ -5,7 +5,7 @@
 // localStorage / fetch / cookie，单条规则会大面积误杀。
 //
 // 不把源码原文写进日志，只记录规则 id / 文件名 / 结果，避免日志二次泄露。
-// 检测本身任何异常都按「放行」处理，绝不能让发布变成 500。
+// 检测本身异常时拒绝发布，不允许检测挂掉等于防护消失。
 
 // ---------- 信号 ----------
 
@@ -97,9 +97,8 @@ export function basicScan(files) {
 
 const BLOCK_MESSAGE = '内容包含疑似窃取凭证或仿冒登录的代码，未通过安全检测';
 
-// 返回结构与旧版保持一致，调用方无需改动：
-// { blocked, layer, code, reason, degraded, signals }
-// 去掉 AI 层后 layer 只会是 'basic' 或 null，degraded 恒为 false。
+// 统一返回结构：{ blocked, layer, code, reason, degraded, signals }
+// layer 只会是 'basic' 或 null，degraded 仅在检测不可用时为 true。
 const pass = (signals = []) => ({
   blocked: false, layer: null, code: null, reason: '', degraded: false, signals
 });
@@ -118,15 +117,10 @@ export async function guardSiteContent(env, files, meta = {}) {
 
     if (!list.length) return pass();
 
-    let basic;
-    try {
-      // BASIC_SCAN_ENABLED=off 是误杀时的紧急旁路（默认开启，一般不设）。
-      const basicOn = String(env?.BASIC_SCAN_ENABLED || '').toLowerCase() !== 'off';
-      basic = basicOn ? basicScan(list) : { blocked: false, signals: [] };
-    } catch (e) {
-      console.warn('[site-guard] basic error, allow', { slug: meta?.slug, error: e?.message });
-      basic = { blocked: false, signals: [] };
-    }
+    // BASIC_SCAN_ENABLED=off 是误杀时的显式旁路，写入审计日志。
+    const basicOn = String(env?.BASIC_SCAN_ENABLED || '').toLowerCase() !== 'off';
+    if (!basicOn) console.warn('[site-guard] 检测旁路已开启', { slug: meta?.slug });
+    const basic = basicOn ? basicScan(list) : { blocked: false, signals: [] };
 
     if (basic.blocked) {
       console.warn('[site-guard] blocked by basic', {
@@ -140,9 +134,11 @@ export async function guardSiteContent(env, files, meta = {}) {
     }
     return pass(basic.signals);
   } catch (e) {
-    // 最外层兜底：检测本身绝不能让发布变成 500。
-    console.warn('[site-guard] unexpected error, allow', { slug: meta?.slug, error: e?.message });
-    return pass([]);
+    console.error('[site-guard] 检测异常，拒绝发布', { slug: meta?.slug, error: e?.message });
+    return {
+      blocked: true, layer: 'basic', code: 'SCAN_UNAVAILABLE',
+      reason: '内容检测暂不可用，请稍后重试', degraded: true, signals: [],
+    };
   }
 }
 
@@ -159,7 +155,7 @@ export function textFilesFromProject(entries) {
     if (probe.includes(0)) continue;
     try {
       out.push({ name: path, text: dec.decode(data) });
-    } catch { /* 单个文件解码失败不影响其余文件 */ }
+    } catch (e) { throw new Error('文件解码失败: ' + path); }
   }
   return out;
 }

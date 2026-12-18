@@ -2,6 +2,7 @@ import { getUserId } from './utils/jwt.js';
 import { jsonResp } from './utils/response.js';
 import { makeSupabase } from './utils/supabase.js';
 import { checkRateLimit } from './utils/rate-limit.js';
+import { readBody } from './utils/guard.js';
 
 const MACOS_API = 'https://dev.macos.goose.cc.cd';
 
@@ -18,8 +19,9 @@ export async function handleMacosSubmit(request, env, corsHeaders) {
   const rl = await checkRateLimit(request, env, 'normal');
   if (!rl.allowed) return jsonResp({ error: '请求过于频繁' }, 429, corsHeaders);
 
-  let body;
-  try { body = await request.json(); } catch { return jsonResp({ error: 'Invalid JSON' }, 400, corsHeaders); }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const slug = (body?.slug || '').trim();
   if (!slug) return jsonResp({ error: '缺少 slug' }, 400, corsHeaders);
 

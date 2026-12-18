@@ -13,6 +13,7 @@ import { isWriteAdmin } from '../utils/jwt.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { listAllFiles, removePaths, bucketForType } from '../utils/storage-cleanup.js';
+import { readBody } from '../utils/guard.js';
 
 const BUCKETS = ['sites', 'md', 'projects'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,8 +24,9 @@ export async function handleAdminCleanupOrphans(request, env, corsHeaders) {
     return jsonResp({ error: '只读管理员仅可查看，不能执行写操作' }, 403, corsHeaders);
   }
 
-  let opts = {};
-  try { opts = await request.json(); } catch { /* 空 body 也允许，默认 dryRun */ }
+  const __b = await readBody(request, corsHeaders, { allowEmpty: true });
+  if (__b.err) return __b.err;
+  const opts = __b.body;
   const dryRun = opts?.dryRun !== false;
   const ownerId = typeof opts?.ownerId === 'string' && UUID_RE.test(opts.ownerId.trim())
     ? opts.ownerId.trim() : null;

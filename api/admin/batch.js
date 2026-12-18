@@ -8,7 +8,6 @@
 // 删除仍严格复用上一轮修复的「先删 Storage 文件、成功后再删记录」逻辑。
 
 import { jsonResp } from '../utils/response.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { UUID_RE, requireAdminContext } from '../utils/admin-data.js';
 import {
   normalizeBanDuration, parseUserIds, parseSiteNames,
@@ -19,18 +18,20 @@ import {
   collectDeleteContext, buildDeleteBlockRules, applyDeleteBlockRules,
 } from '../utils/delete-block.js';
 import { forgetSignupIps } from '../utils/signup-ip.js';
+import { readJson } from '../utils/guard.js';
 
 const SELF_BLOCK = '不能封禁、解封或删除当前登录的管理员账号';
 
 // 有限并发。Storage 列文件已改成「按桶聚合 + 一次 RPC」，单站请求数降到 ~4 次，
 // 不再需要高并发来压延迟；并发本身不减少子请求总数，反而会让同一瞬间打满配额。
-// 删用户串行（每个用户含 Auth 删除 + email-map 读写），封禁只是一次 Auth 调用可稍高。
+// 删用户串行（每个用户含 Auth 删除），封禁只是一次 Auth 调用可稍高。
 // 单次批量上限见 admin-actions.js 的 MAX_BATCH_USERS / MAX_BATCH_SITES，
 // 前端会把更大的勾选自动分块成多次 HTTP 请求。
 const CONCURRENCY = { sites: 2, userDelete: 1, userBan: 4 };
 
 async function readBody(request) {
-  try { return await request.json(); } catch { return null; }
+  const r = await readJson(request);
+  return r.error ? null : r.body;
 }
 
 /** 纯逻辑，便于无网络自测 */
@@ -38,7 +39,7 @@ export async function batchUsersCore(supabase, env, body, adminId) {
   const action = ['ban', 'unban', 'delete'].includes(body?.action) ? body.action : '';
   if (!action) return { status: 400, data: { error: '不支持的批量操作（仅 ban / unban / delete）' } };
 
-  // 删除用户每个要走 Storage + 记录 + Auth + email-map，子请求多；
+  // 删除用户每个要走 Storage + 记录 + Auth，子请求多；
   // 封禁/解封只是一次 Auth 调用，可以放宽到与后台每页条数一致。
   const parsed = parseUserIds(body?.userIds,
     action === 'delete' ? MAX_BATCH_USERS : MAX_BATCH_BAN_USERS);
@@ -103,7 +104,6 @@ export async function batchSitesCore(supabase, env, body) {
 export async function handleAdminBanUser(request, env, corsHeaders) {
   const { denied, adminId } = await requireAdminContext(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   const body = await readBody(request);
   if (!body) return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
@@ -127,7 +127,6 @@ export async function handleAdminBanUser(request, env, corsHeaders) {
 export async function handleAdminBatchUsers(request, env, corsHeaders) {
   const { denied, adminId } = await requireAdminContext(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   const body = await readBody(request);
   if (!body) return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
@@ -145,7 +144,6 @@ export async function handleAdminBatchUsers(request, env, corsHeaders) {
 export async function handleAdminBatchSites(request, env, corsHeaders) {
   const { denied } = await requireAdminContext(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   const body = await readBody(request);
   if (!body) return jsonResp({ error: '请求体无效' }, 400, corsHeaders);

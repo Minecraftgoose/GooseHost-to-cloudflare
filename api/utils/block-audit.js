@@ -4,6 +4,7 @@
 // 不把一跳跨网 RPC 计入被拦请求的 TTFB。actor 存哈希，不落明文 IP / 邮箱。
 
 import { runInBackground } from './request-context.js';
+import { callRpc } from './rpc.js';
 
 async function hashActor(raw) {
   try {
@@ -14,26 +15,14 @@ async function hashActor(raw) {
 
 export function recordBlockHit(request, env, { rule, kind, actorRaw, path }) {
   runInBackground(request, async () => {
-    const base = String(env?.SUPABASE_URL || '').replace(/\/$/, '');
-    const key = env?.SUPABASE_SERVICE_ROLE_KEY || '';
-    if (!base || !key) return;
     const actor = await hashActor(actorRaw);
-    const res = await fetch(`${base}/rest/v1/rpc/admin_block_hit`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${key}`,
-        'apikey': key,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        p_rule_id: rule?.id ?? null,
-        p_kind: String(kind || ''),
-        p_value: String(rule?.value || ''),
-        p_mode: String(rule?.mode || 'observe'),
-        p_actor: actor,
-        p_path: String(path || '').slice(0, 200),
-      }),
+    await callRpc(env, 'admin_block_hit', {
+      p_rule_id: rule?.id ?? null,
+      p_kind: String(kind || ''),
+      p_value: String(rule?.value || ''),
+      p_mode: String(rule?.mode || 'observe'),
+      p_actor: actor,
+      p_path: String(path || '').slice(0, 200),
     });
-    if (!res.ok) console.error('[block-audit] 写入失败: HTTP', res.status);
   });
 }

@@ -3,6 +3,7 @@
 import { jsonResp } from '../utils/response.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { requireAdmin, requireWriteAdmin } from '../utils/admin-data.js';
+import { readBody } from '../utils/guard.js';
 
 // GET /api/announcement - 公开：当前生效公告
 export async function handleGetAnnouncement(request, env, corsHeaders) {
@@ -49,10 +50,9 @@ export async function handleAdminAnnouncement(request, env, corsHeaders) {
   const denied = await requireWriteAdmin(request, env, corsHeaders);
   if (denied) return denied;
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const action = body?.action || 'set';
   const supabase = makeSupabase(env);

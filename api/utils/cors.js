@@ -1,18 +1,8 @@
 // ===== CORS 配置 =====
 //
-// 默认【允许所有跨域】：任何来源的浏览器都能直接调用本 API。
-//
-// 为什么敢全开
-// ------------
-// CORS 本身不是访问控制，它只是告诉浏览器「允许这个来源的 JS 读取响应」。
-// 真正的访问控制是 Authorization 头里的凭证：
-//   · API 密钥（gooseh-）由用户自己保管，存在自己域下的 localStorage / CI 里，
-//     第三方页面读不到；
-//   · 放开 CORS 不等于把凭证交出去 —— 拿不到 key 的站点照样 401。
-// 所以全开的实际收益是：你可以在任意域名（自己做的工具页、本地 localhost、
-// 第三方集成）直接用浏览器调 API，不必逐一登记白名单。
-//
-// 想收紧就设 CORS_ALLOW_ALL = "off"，回到白名单模式（见下）。
+// 默认【白名单模式】：只有登记过的来源能用浏览器直接调 API。
+// 需要任意来源接入时显式设 CORS_ALLOW_ALL = "on"，并用 CORS_EXTRA_ORIGINS
+// 登记本域子域之外的来源（如 *.pages.dev、localhost）。
 
 // 白名单模式下的严格列表：精确匹配才允许
 const ALLOWED_ORIGINS = [
@@ -40,8 +30,8 @@ function extraOrigins(env) {
 }
 
 function allowAll(env) {
-  // 未配置时视为全开；显式设为 "off" 才回到白名单
-  return String((env && env.CORS_ALLOW_ALL) || 'on').toLowerCase() !== 'off';
+  // 未配置时默认白名单；显式设为 "on" 才全开
+  return String((env && env.CORS_ALLOW_ALL) || 'off').toLowerCase() === 'on';
 }
 
 // 自定义响应头：跨域时默认只暴露 7 个「安全」头，

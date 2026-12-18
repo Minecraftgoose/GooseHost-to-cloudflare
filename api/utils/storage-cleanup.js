@@ -1,4 +1,4 @@
-// ===== 站点存储清理工具（v3：数据库 RPC 直查 storage.objects）=====
+// ===== 站点存储清理工具（数据库 RPC 直查 storage.objects）=====
 //
 // 根治目标：Worker 端不再对 Storage List API 做任何递归 / 逐站点请求。
 // 列文件改为一次 SQL RPC 查 storage.objects；删文件改为「按桶聚合路径 → 分批 remove」。
@@ -17,9 +17,9 @@
 //   · storage.objects.name 是完整对象键（已含 owner/slug 目录），RPC 直接返回它，
 //     不再像旧版那样拼 `${prefix}${it.name}`
 //
-// 为什么用裸 fetch 而不是 admin-data.js 的 rpc()：
-//   本模块被 delete.js / delete-account.js 等基础模块引用，复用 admin-data 会拖入
-//   supabase-js 依赖链并形成循环依赖。这里只需 POST /rest/v1/rpc/<fn>，保持零依赖。
+// RPC 调用统一走 utils/rpc.js，本模块不引 supabase-js，避免依赖链循环。
+
+import { callRpc } from './rpc.js';
 
 const REMOVE_BATCH = 500;      // Storage 单次 remove 上限 1000，留余量
 const REMOVE_CONCURRENCY = 3;  // 同一桶内分批 remove 的并发上限
@@ -63,24 +63,7 @@ function rpcPageSize(env) {
  * 不带任何静默 return [] —— 那会把「查不到」伪装成「没有文件」，制造孤儿。
  */
 async function callStorageRpcPage(env, fn, body, limit, offset) {
-  const base = (env?.SUPABASE_URL || '').replace(/\/$/, '');
-  const key = env?.SUPABASE_SERVICE_ROLE_KEY || '';
-  if (!base || !key) throw new Error('缺少 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY 配置');
-
-  const res = await fetch(`${base}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${key}`,
-      'apikey': key,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ ...body, p_limit: limit, p_offset: offset }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(`RPC ${fn} 失败: HTTP ${res.status} ${detail.slice(0, 200)}`);
-  }
-  const rows = await res.json();
+  const rows = await callRpc(env, fn, { ...body, p_limit: limit, p_offset: offset });
   if (!Array.isArray(rows)) {
     throw new Error(`RPC ${fn} 返回格式异常（期望数组）`);
   }

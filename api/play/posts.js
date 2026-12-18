@@ -6,6 +6,7 @@ import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { ensureProfile, decoratePosts, pageParams, cleanText, optionalUserId } from './util.js';
+import { readBody } from '../utils/guard.js';
 
 const MAX_TITLE = 120;
 const MAX_CONTENT = 20000;
@@ -88,10 +89,9 @@ export async function handlePlayCreatePost(request, env, corsHeaders) {
     return jsonResp({ error: `操作过于频繁，请在 ${Math.ceil(rl.resetIn)} 秒后重试` }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const kind = body?.kind === 'site' ? 'site' : 'text';
   const title = cleanText(body?.title, MAX_TITLE);

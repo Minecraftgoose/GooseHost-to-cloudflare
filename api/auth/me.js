@@ -6,6 +6,7 @@ import { resolveApiKey, isApiKeyFormat } from '../utils/apikey.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { adminRoleFor } from '../utils/jwt.js';
 import { ensureProfile, publicProfile } from '../play/util.js';
+import { readBody } from '../utils/guard.js';
 
 function extractNickname(user) {
   if (!user) return '';
@@ -170,10 +171,9 @@ export async function handleUpdateMe(request, env, corsHeaders) {
     return jsonResp({ error: `操作过于频繁，请在 ${Math.ceil(rl.resetIn)} 秒后重试` }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const parsed = parseProfilePatch(body);
   if (parsed.error) return jsonResp({ error: parsed.error }, 400, corsHeaders);

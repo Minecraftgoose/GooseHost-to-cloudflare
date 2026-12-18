@@ -13,14 +13,15 @@
 import { jsonResp } from '../utils/response.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { requireAdmin, requireWriteAdmin, rpc } from '../utils/admin-data.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { publishSnapshot } from '../utils/block-publish.js';
 import {
   normalizeRule, hitsSafeList, peekBlockSnapshot,
 } from '../utils/block-rules.js';
+import { readJson } from '../utils/guard.js';
 
 async function readBody(request) {
-  try { return await request.json(); } catch { return null; }
+  const r = await readJson(request);
+  return r.error ? null : r.body;
 }
 
 export async function handleAdminBlockRules(request, env, corsHeaders, subPath) {
@@ -30,7 +31,6 @@ export async function handleAdminBlockRules(request, env, corsHeaders, subPath) 
     ? await requireAdmin(request, env, corsHeaders)
     : await requireWriteAdmin(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   const supabase = makeSupabase(env);
 

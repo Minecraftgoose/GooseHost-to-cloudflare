@@ -1,7 +1,6 @@
 // ===== 用户注册 =====
 
 import { checkRateLimit } from '../utils/rate-limit.js';
-import { fetchEmailMap, saveEmailMap } from '../utils/email-map.js';
 import { jsonResp } from '../utils/response.js';
 import { assertEmailAllowed } from './email-guard.js';
 import {
@@ -9,6 +8,7 @@ import {
 } from '../utils/signup-guard.js';
 import { recordSignupIp } from '../utils/signup-ip.js';
 import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
+import { readBody } from '../utils/guard.js';
 
 export async function handleRegister(request, env, corsHeaders) {
   // Check per-IP registration limit (5 per hour)
@@ -25,10 +25,9 @@ export async function handleRegister(request, env, corsHeaders) {
     }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const cap = requireCaptcha(env, body);
   if (cap) return jsonResp(cap, 400, corsHeaders);
@@ -97,18 +96,13 @@ export async function handleRegister(request, env, corsHeaders) {
   // Confirm email 开启时，已确认邮箱重复注册是「假成功」：HTTP 200、
   // identities 空数组、不发确认邮件、id 是随机 UUID。
   // 必须在这里拦掉，否则前端会显示「请查收验证邮件」而用户永远收不到，
-  // 那个假 id 还会被写进 email-map.json。
+  // 那个假 id 还会被当成真实新用户记录。
   if (isObfuscatedSignup(authData)) {
     return jsonResp({ error: duplicateEmailMessage(), code: 'EMAIL_ALREADY_REGISTERED' }, 409, corsHeaders);
   }
 
   // 走到这里才是真用户：新注册，或「未确认邮箱」重发验证邮件（identities 非空）。
-  if (authData.id) {
-    const map = await fetchEmailMap(env);
-    map[authData.id] = email;
-    await saveEmailMap(env, map);
-    await recordSignupIp(request, env, authData.id);
-  }
+  if (authData.id) await recordSignupIp(request, env, authData.id);
 
   return jsonResp({ success: true }, 200, corsHeaders);
 }

@@ -3,7 +3,7 @@ main = "worker.js"
 compatibility_date = "2026-12-06"
 
 [vars]
-CORS_ALLOW_ALL = "on"
+CORS_ALLOW_ALL = "off"
 
 # 应急开关：设为 on 时关闭注册 / 建站 / 发帖等全部写入口。
 EMERGENCY_LOCKDOWN = ""

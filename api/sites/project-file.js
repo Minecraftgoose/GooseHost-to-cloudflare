@@ -3,10 +3,10 @@
 import { getUserId } from '../utils/jwt.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
-import { getClientIP } from '../utils/rate-limit.js';
 import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
+import { readBody } from '../utils/guard.js';
 
 const ALLOWED_EXTS = new Set([
   'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'md', 'markdown',
@@ -109,8 +109,9 @@ export async function handlePutProjectFile(request, env, corsHeaders, slug, relP
   if (!rel || !isSafePath(rel)) return jsonResp({ error: '路径无效' }, 400, corsHeaders);
   if (!checkExt(rel)) return jsonResp({ error: `不允许的文件类型: ${rel}（仅支持代码/文本文件）` }, 400, corsHeaders);
 
-  let body;
-  try { body = await request.json(); } catch { return jsonResp({ error: '请求体无效' }, 400, corsHeaders); }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const content = body?.content;
   if (typeof content !== 'string') return jsonResp({ error: '缺少 content 字段' }, 400, corsHeaders);
 

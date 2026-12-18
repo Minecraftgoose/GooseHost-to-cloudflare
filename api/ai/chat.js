@@ -1,5 +1,6 @@
 import { getUserId } from '../utils/jwt.js';
 import { jsonResp } from '../utils/response.js';
+import { readBody } from '../utils/guard.js';
 const DEFAULT_BASE = 'https://open.bigmodel.cn/api/paas/v4';
 const DEFAULT_MODELS = ['glm-4.7-flash', 'glm-4.6', 'glm-4-flash'];
 
@@ -198,6 +199,7 @@ function sseHeaders(corsHeaders, model, keyIdx, keyCount, errors, elapsedMs) {
 }
 const DEFAULT_UPSTREAM_TIMEOUT = 30000;
 const DEFAULT_BUDGET = 60000;
+const STREAM_IDLE_TIMEOUT = 30000;
 const MAX_ROUNDS = 1;         
 const DEFAULT_429_WAIT = 2;   
 const MAX_RETRY_SLEEP = 20;   
@@ -224,7 +226,7 @@ async function fetchUpstreamText(url, opts, timeoutMs) {
   if (r.error) return { ...r, text: '' };
   try {
     const text = await r.resp.text();
-    return { resp: r.resp, text, elapsed: Date.now() - (Date.now() - r.elapsed) };
+    return { resp: r.resp, text, elapsed: r.elapsed };
   } catch (e) {
     return { error: (e && e.message) || String(e), aborted: true, text: '', elapsed: r.elapsed };
   } finally {
@@ -246,14 +248,16 @@ function parseRetryAfter(resp) {
 export async function handleAiChat(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
-  // AI 链路不做限流：交互型请求被限流会直接毁掉体验，成本由模型侧的额度兜底。
+  // 限流由路由表统一声明 ai_chat 档位，避免按量计费上游被无限打。
   const errors = [];                       // 函数级作用域：tryModelOnce 闭包与汇总返回都会 push
-  let payload;
-  try { payload = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const payload = __b.body;
   if (!Array.isArray(payload?.messages) || !payload.messages.length) {
     return jsonResp({ error: 'messages 不能为空' }, 400, corsHeaders);
+  }
+  if (payload.messages.length > 50 || JSON.stringify(payload.messages).length > 200000) {
+    return jsonResp({ error: '对话历史过长，请精简后重试' }, 400, corsHeaders);
   }
   // 上游地址与 API Key 一律由服务端环境变量决定（AI_BASE_URL / AI_PROVIDER / AI_API_KEYS / AI_MODEL），
   // 请求体中的 endpoint / apiKey 不再生效。
@@ -390,11 +394,17 @@ export async function handleAiChat(request, env, corsHeaders) {
           const enc = new TextEncoder();
           const guarded = new ReadableStream({
             async pull(ctrl) {
+              let timer = null;
               try {
-                const { done, value } = await reader.read();
+                const idle = new Promise((_, rej) => {
+                  timer = setTimeout(() => rej(new Error('上游响应空闲超时')), numEnv(env, 'AI_STREAM_IDLE_MS', STREAM_IDLE_TIMEOUT));
+                });
+                const { done, value } = await Promise.race([reader.read(), idle]);
+                clearTimeout(timer);
                 if (done) { ctrl.close(); return; }
                 ctrl.enqueue(value);
               } catch (e) {
+                clearTimeout(timer);
                 const msg = (e && e.message) ? e.message : String(e);
                 try {
                   ctrl.enqueue(enc.encode('data: ' + JSON.stringify({
@@ -430,40 +440,15 @@ export async function handleAiChat(request, env, corsHeaders) {
       if (r.exhausted) break;
     }
   }
-  const toolCount = Array.isArray(payload.tools) ? payload.tools.length : 0;
-  let payloadBytes = 0;
-  try { payloadBytes = JSON.stringify(payload).length; } catch {  }
-  // 必须声明在 handleAiChat 内部：errors 是函数级作用域，
-  // 之前误插到模块级的 fetchUpstream 里会直接 ReferenceError 崩掉整个 Worker。
-  const allRateLimited = errors.length > 0 && errors.every(x => /HTTP\s*429/.test(String(x)));
+  console.error('[ai-chat] 全部模型与 Key 调用失败', {
+    errors, models, elapsedMs: Date.now() - t0,
+    payloadBytes: (() => { try { return JSON.stringify(payload).length; } catch { return 0; } })(),
+  });
   return jsonResp({
-    // 全是 429 时给一句人话，别让用户面对一串 HTTP 状态码发懵
     error: allRateLimited
-      ? '上游限流，暂时无法响应。请稍后再试，或在服务端为该引擎补充更多可用 Key（逗号分隔）。'
+      ? '上游限流，暂时无法响应，请稍后再试'
       : '所有模型与 API Key 均调用失败',
-    // 1015 是 Cloudflare 的标准限流码：说明上游站点前面挂了 CF 且已触发配额/速率限制
     rateLimited: allRateLimited || undefined,
-    tried: errors,
-    models,
     elapsedMs: Date.now() - t0,
-    payloadBytes,
-    msgCount: payload.messages.length,
-    toolCount,
-    hint: '依次排查：1) 模型名是否有效（DeepSeek 官方在售为 deepseek-flash 与 deepseek-v4-pro；'
-      + 'deepseek-v4-flash / deepseek-v4-flash-vision-exp 是旧别名，仍被接受但对应模型已退役，'
-      + '请求由 DeepSeek-V4.1-Flash 承接、按 Flash 计价；智谱模型迭代也快，HTTP 400 即模型不存在）；'
-      + '2) API Key 是否有效、额度是否用完（HTTP 401；DeepSeek Key 在 platform.deepseek.com 申请，'
-      + 'OpenCode Zen 的 Key 在登录 opencode.ai/zen 后复制，两者不通用）；'
-      + '3) 是否触发限流（HTTP 429，各 Key 独立计数，多填几个可缓解）；'
-      + '4) 端点是否正确——DeepSeek（OpenAI 格式）为 https://api.deepseek.com，'
-      + '请求 /chat/completions；Anthropic 格式则是 https://api.deepseek.com/anthropic。'
-      + 'AI_PROVIDER=deepseek 可一键套用。'
-      + 'OpenCode Zen 的 base 为 https://opencode.ai/zen/v1，且 endpoint 按模型族区分：'
-      + '/chat/completions（DeepSeek、GLM、Kimi、MiniMax、big-pickle、各 *-free）、'
-      + '/responses（GPT、Grok、Muse Spark）、/messages（Claude、Qwen）、'
-      + '/models/<model-id>（Gemini）、/systemone（Jev）；'
-      + '5) 若大量「超时」且 payloadBytes 很大，说明请求太重导致上游慢'
-      + '（可精简对话历史或减少工具数）；若 payloadBytes 很小仍超时，'
-      + '则是到上游的网络不通，可调小 AI_UPSTREAM_TIMEOUT_MS 快速失败'
   }, 502, corsHeaders);
 }

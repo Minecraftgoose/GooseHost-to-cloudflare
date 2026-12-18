@@ -6,6 +6,7 @@ import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { loadProfiles, buildCommentTree, cleanText } from './util.js';
 import { askGooseC, mentionsGooseC } from './ai.js';
+import { readBody } from '../utils/guard.js';
 
 const MAX_CONTENT = 5000;
 
@@ -76,10 +77,9 @@ export async function handlePlayCreateComment(request, env, corsHeaders, postId)
     return jsonResp({ error: `操作过于频繁，请在 ${Math.ceil(rl.resetIn)} 秒后重试` }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const content = cleanText(body?.content, MAX_CONTENT);
   if (!content) return jsonResp({ error: '评论内容不能为空' }, 400, corsHeaders);

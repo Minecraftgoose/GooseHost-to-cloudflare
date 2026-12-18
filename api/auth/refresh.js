@@ -2,6 +2,7 @@
 
 import { checkRateLimit } from '../utils/rate-limit.js';
 import { jsonResp } from '../utils/response.js';
+import { readBody } from '../utils/guard.js';
 
 export async function handleRefresh(request, env, corsHeaders) {
   const rl = await checkRateLimit(request, env, 'normal');
@@ -9,10 +10,9 @@ export async function handleRefresh(request, env, corsHeaders) {
     return jsonResp({ error: '请求过于频繁' }, 429, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const refresh_token = (body?.refresh_token || '').trim();
   if (!refresh_token) {
     return jsonResp({ error: '缺少 refresh_token' }, 400, corsHeaders);

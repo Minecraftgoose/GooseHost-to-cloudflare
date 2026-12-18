@@ -26,7 +26,7 @@ export const DEFAULT_BAN_DURATION = '876000h';
 
 // Cloudflare Workers 单次请求的子请求上限（免费版 50）。按最坏路径估算：
 //   删 1 个用户 ≈ 查站点 1 + Storage RPC 1 + 分桶 remove 3 + 删记录 1
-//                + 删 Auth 1 + email-map 1 = 8 次，再加鉴权/限流 ~3 次。
+//                + 删 Auth 1 = 7 次，再加鉴权/限流 ~3 次。
 //   删 1 个站点 ≈ 查站点 1 + Storage RPC 1 + remove 1 + 删记录 1 = 4 次。
 // 5 个用户 ≈ 40+3、10 个站点 ≈ 40+3，都留有余量。前端会把更大的选择自动分块。
 export const MAX_BATCH_USERS = 5;      // 删除用户（每用户 ~8 次子请求）
@@ -116,20 +116,6 @@ export async function deleteUserCore(supabase, env, targetUserId) {
   if (authError) throw new Error('删除 Auth 用户失败：' + authError.message);
 
   const revokedKeys = await revokeAllUserKeys(targetUserId, env);
-
-  // 兼容旧版 admin/email-map.json；动态导入，且 email-map.js 已内联 URL 拼接、
-  // 不再 import supabase.js，因此不会把 @supabase/supabase-js 拖进删除链路。
-  // 失败只记日志，不影响删除结果。
-  try {
-    const { fetchEmailMap, saveEmailMap } = await import('./email-map.js');
-    const map = await fetchEmailMap(env);
-    if (map[targetUserId]) {
-      delete map[targetUserId];
-      await saveEmailMap(env, map);
-    }
-  } catch (err) {
-    console.error('[admin-actions] 更新邮箱映射失败:', err.message);
-  }
 
   return { deletedSites: sites?.length || 0, revokedKeys };
 }

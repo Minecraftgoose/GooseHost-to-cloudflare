@@ -1,14 +1,13 @@
 // ===== 管理员 - 广场内容管理 =====
 //
 // 重写要点：
-//   · 作者邮箱不再取自会过期的 email-map.json，取自 Supabase Auth Admin API
+//   · 作者邮箱取自 Supabase Auth Admin API
 //   · 搜索作者昵称/邮箱时先把候选集拉回来再内存过滤，不再「只对当前页过滤」
 //   · 所有 delete / count 都检查 error（旧实现整段忽略错误，删失败也返回成功）
 //   · 分页、错误响应与其它 admin 接口统一
 
 import { jsonResp } from '../utils/response.js';
 import { makeSupabase } from '../utils/supabase.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import {
   requireAdmin, requireWriteAdmin, pager, cleanSearch, pagePayload,
   getUserBriefs,
@@ -65,7 +64,6 @@ function safeCount(promise, label) {
 export async function handleAdminPlayPosts(request, env, corsHeaders) {
   const denied = await requireAdmin(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   const sp = new URL(request.url).searchParams;
   const { limit, offset, page } = pager(sp, { defLimit: 25, maxLimit: 100 });
@@ -126,7 +124,6 @@ export async function handleAdminPlayPosts(request, env, corsHeaders) {
 export async function handleAdminPlayComments(request, env, corsHeaders) {
   const denied = await requireAdmin(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   const sp = new URL(request.url).searchParams;
   const { limit, offset, page } = pager(sp, { defLimit: 25, maxLimit: 100 });
@@ -197,7 +194,6 @@ export async function handleAdminPlayComments(request, env, corsHeaders) {
 export async function handleAdminPlayPostDetail(request, env, corsHeaders, postId) {
   const denied = await requireAdmin(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   if (!postId || !ID_RE.test(postId)) {
     return jsonResp({ error: '无效的帖子ID' }, 400, corsHeaders);
@@ -247,7 +243,6 @@ export async function handleAdminPlayPostDetail(request, env, corsHeaders, postI
 export async function handleAdminDeletePlayPost(request, env, corsHeaders, postId) {
   const denied = await requireWriteAdmin(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   if (!postId || !ID_RE.test(postId)) {
     return jsonResp({ error: '无效的帖子ID' }, 400, corsHeaders);
@@ -285,7 +280,6 @@ export async function handleAdminDeletePlayPost(request, env, corsHeaders, postI
 export async function handleAdminDeletePlayComment(request, env, corsHeaders, commentId) {
   const denied = await requireWriteAdmin(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   if (!commentId || !ID_RE.test(commentId)) {
     return jsonResp({ error: '无效的评论ID' }, 400, corsHeaders);
@@ -324,7 +318,6 @@ export async function handleAdminDeletePlayComment(request, env, corsHeaders, co
 export async function handleAdminPlayStats(request, env, corsHeaders) {
   const denied = await requireAdmin(request, env, corsHeaders);
   if (denied) return denied;
-  await checkRateLimit(request, env, 'normal');
 
   try {
     const supabase = makeSupabase(env);

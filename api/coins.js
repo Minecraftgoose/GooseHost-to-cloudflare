@@ -7,6 +7,8 @@ import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
 import { QUOTA_COLUMNS, quotaFor, pricingFrom, remainingCoins, previewQuota } from './utils/site-quota.js';
 import { safeUserBriefs, withUserBriefs, searchableUserText, memoryPagination } from './utils/admin-data.js';
+import { callRpc } from './utils/rpc.js';
+import { readBody } from './utils/guard.js';
 
 function todayCN() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -14,25 +16,7 @@ function todayCN() {
   }).format(new Date());
 }
 
-export async function callCoinRpc(env, fn, args) {
-  const base = String(env?.SUPABASE_URL || '').replace(/\/$/, '');
-  const key = env?.SUPABASE_SERVICE_ROLE_KEY || '';
-  if (!base || !key) throw new Error('缺少 Supabase 配置');
-  const res = await fetch(`${base}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${key}`,
-      'apikey': key,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(args),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(`${fn} HTTP ${res.status}: ${detail.slice(0, 160)}`);
-  }
-  return await res.json();
-}
+export const callCoinRpc = callRpc;
 
 async function sessionUid(request, env, corsHeaders) {
   if (isApiKeyRequest(request)) {
@@ -167,10 +151,9 @@ export async function handleCoinPurchase(request, env, corsHeaders) {
   if (!rl.allowed) {
     return jsonResp({ error: '操作过于频繁，请稍后再试' }, 429, corsHeaders);
   }
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const site = String(body?.site || '').replace(/^md\//, '').trim();
   const coins = Number(body?.coins ?? body?.add_mb);
   if (body?.sku && body.sku !== 'site_quota') {
@@ -248,10 +231,9 @@ export async function handleAdminCoins(request, env, corsHeaders) {
 export async function handleAdminCoinAdjust(request, env, corsHeaders) {
   const role = await getAdminRole(request, env);
   if (role !== 'write') return jsonResp({ error: '仅可写管理员可调账' }, 403, corsHeaders);
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const uid = String(body?.user_id || '').trim();
   const delta = Number(body?.delta);
   if (!uid || !Number.isInteger(delta) || delta === 0) {
@@ -271,10 +253,9 @@ export async function handleAdminCoinAdjust(request, env, corsHeaders) {
 export async function handleAdminCoinConfig(request, env, corsHeaders) {
   const role = await getAdminRole(request, env);
   if (role !== 'write') return jsonResp({ error: '仅可写管理员可调定价' }, 403, corsHeaders);
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
   const kb = Number(body?.kb_per_coin);
   if (!Number.isInteger(kb) || kb < 1) {
     return jsonResp({ error: '每币额度须为正整数' }, 400, corsHeaders);

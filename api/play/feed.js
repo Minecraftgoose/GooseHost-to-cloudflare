@@ -1,7 +1,6 @@
 // ===== 关注的人的动态 =====
 
 import { getUserId } from '../utils/jwt.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { decoratePosts, pageParams, ensureProfile } from './util.js';

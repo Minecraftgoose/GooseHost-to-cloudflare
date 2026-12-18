@@ -12,7 +12,7 @@
 //   "We return a sanitized user so as not to expose user information."
 //
 // 后果：只看「200 + 有 id」就报注册成功，用户会一直等一封永远不会来的邮件；
-// 更糟的是那个随机假 id 会被写进 email-map.json，污染 uid→邮箱 映射。
+// 更糟的是那个随机假 id 会被当成真实新用户继续走后续流程。
 //
 // 两种配置都要覆盖：
 //   · Confirm email 开 → 200 + identities: [] 的假 user（本文件主要处理）

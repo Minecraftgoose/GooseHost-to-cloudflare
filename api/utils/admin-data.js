@@ -246,13 +246,6 @@ export async function siteTotals(supabase) {
   };
 }
 
-/** 旧版 email-map 同步：一次 SQL，替代 20 页 listUsers 全量遍历 */
-export async function emailMapFromDb(supabase) {
-  const rows = await rpc(supabase, 'admin_email_map');
-  const payload = Array.isArray(rows) ? rows[0]?.payload : rows?.payload;
-  return payload && typeof payload === 'object' ? payload : {};
-}
-
 /**
  * 按 uid 批量取用户简要信息 → Map。
  * 用于广场列表补作者邮箱、站点详情补所有者等「小集合」场景。

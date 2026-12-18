@@ -57,8 +57,8 @@ export async function shieldPublicSite(request, env, url, pathParts) {
     console.warn('[site-shield] 拒绝', { action: sourceAction, slug: pathParts[1], score });
     return deny(bySource.resetIn);
   }
-  if (bySource.source === 'fail-open') {
-    console.warn('[site-shield] 来源计数降级', { action: sourceAction });
+  if (bySource.degraded) {
+    console.warn('[site-shield] 来源计数降级', { action: sourceAction, source: bySource.source });
   }
 
   const bySite = await checkRateLimit(request, env, 'site_read_site', pathParts[1]);

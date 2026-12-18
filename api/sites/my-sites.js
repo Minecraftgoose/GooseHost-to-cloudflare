@@ -1,7 +1,6 @@
 // ===== 获取用户站点列表 =====
 
 import { getUserId } from '../utils/jwt.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 
@@ -9,7 +8,6 @@ export async function handleMySites(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  await checkRateLimit(request, env, 'normal');
 
   try {
     const supabase = makeSupabase(env);

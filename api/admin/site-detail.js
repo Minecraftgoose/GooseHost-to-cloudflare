@@ -14,6 +14,7 @@ import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import {
   requireAdmin, requireWriteAdmin, publicUser, siteView, getUserBriefs,
 } from '../utils/admin-data.js';
+import { readBody } from '../utils/guard.js';
 
 // 宽松校验：支持中文、字母、数字、_ - . ~ /，长度 1~128
 function isValidSlugWithSlash(slug) {
@@ -110,10 +111,9 @@ export async function handleAdminSiteUpdate(request, env, corsHeaders, slugEncod
     return jsonResp({ error: '站点名称无效' }, 400, corsHeaders);
   }
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: '请求体无效' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   try {
     const supabase = makeSupabase(env);

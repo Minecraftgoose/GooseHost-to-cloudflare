@@ -1,22 +1,20 @@
 // ===== 删除站点 =====
 
 import { getUserId, isValidSlug } from '../utils/jwt.js';
-import { checkRateLimit } from '../utils/rate-limit.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { removeSiteFiles } from '../utils/storage-cleanup.js';
+import { readBody } from '../utils/guard.js';
 // 无 Worker 端缓存：删完库里立刻可读，不需要任何失效动作。
 
 export async function handleDelete(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  await checkRateLimit(request, env, 'normal');
 
-  let body;
-  try { body = await request.json(); } catch {
-    return jsonResp({ error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
+  const __b = await readBody(request, corsHeaders);
+  if (__b.err) return __b.err;
+  const body = __b.body;
 
   const slug = (body?.slug || '').trim();
 
