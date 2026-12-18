@@ -57,8 +57,11 @@ export async function shieldPublicSite(request, env, url, pathParts) {
     console.warn('[site-shield] 拒绝', { action: sourceAction, slug: pathParts[1], score });
     return deny(bySource.resetIn);
   }
+  // 此处继续是安全的：checkRateLimit 是 fail-closed 的，degraded 且 allowed:true
+  // 只可能来自「binding 不可用但 SQL 计数成功」；fail-closed 的情形在上面已被 429 拦掉。
+  // 改动 checkRateLimit 的降级语义时必须同步复核这一段。
   if (bySource.degraded) {
-    console.warn('[site-shield] 来源计数降级', { action: sourceAction, source: bySource.source });
+    console.warn('[site-shield] 来源计数降级（SQL 计数成功）', { action: sourceAction, source: bySource.source });
   }
 
   const bySite = await checkRateLimit(request, env, 'site_read_site', pathParts[1]);

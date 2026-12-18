@@ -44,7 +44,7 @@ export default {
       return jsonResp({ error: '访问控制规则暂不可用，请稍后重试' }, 503, corsHeaders);
     }
     if (verdict) {
-      recordBlockHit(request, env, {
+      await recordBlockHit(request, env, {
         rule: verdict.rule, kind: verdict.kind,
         actorRaw: getClientIp(request), path: url.pathname,
       });

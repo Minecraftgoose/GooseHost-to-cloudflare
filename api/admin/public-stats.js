@@ -23,7 +23,7 @@ export async function handlePublicStats(request, env, corsHeaders) {
     return resp(totals, 200, corsHeaders, 'public, max-age=60');
   } catch (err) {
     console.error('[public-stats] failed:', err.message);
-    return resp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return resp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 500, corsHeaders);
   }
 }

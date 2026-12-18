@@ -39,14 +39,20 @@ export async function loadBlockSnapshot(env, request) {
   return p;
 }
 
-/** 供后台管理接口调用：绕过 per-request memo，强制拿最新值 */
+/** 供后台管理接口调用：绕过 per-request memo，强制拿最新值。
+ *  与 loadBlockSnapshot 一样 fail-closed：读失败抛错，绝不把「查不到」伪装成「0 条规则」。 */
 export async function peekBlockSnapshot(env) {
   const kv = env?.RATE_LIMIT_KV;
-  if (!kv || typeof kv.get !== 'function') return EMPTY;
+  if (!kv || typeof kv.get !== 'function') {
+    throw new Error('RATE_LIMIT_KV 未绑定，访问控制规则暂不可用');
+  }
   try {
     const raw = await kv.get(BLOCK_SNAPSHOT_KEY, 'json');
     return raw && Array.isArray(raw.rules) ? raw : EMPTY;
-  } catch { return EMPTY; }
+  } catch (err) {
+    console.error('[block] 快照读取失败（后台）:', err?.message || err);
+    throw new Error('访问控制规则暂不可用，请稍后重试');
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -238,11 +244,13 @@ export async function evaluateBlock(request, env, pathname, pathParts) {
   if (isPublicSitePath(pathParts)) return null;          // 公开站点访问不拦
   if (isSelfManagePath(pathname)) return null;            // 避免管理员把自己锁外面
   const ip = getClientIp(request);
-  if (!ip) return null;
-  if (inSafeList(ip, env)) return null;
+  if (ip && inSafeList(ip, env)) return null;
 
   const snap = await loadBlockSnapshot(env, request);
   if (!snap.rules || !snap.rules.length) return null;
+  // 有生效规则却拿不到客户端 IP：无法判定，明确失败（主入口转成 503），
+  // 不能像旧版那样 return null 让封禁整体被绕过。
+  if (!ip) throw new Error('缺少 CF-Connecting-IP，访问控制规则无法判定');
   const compiled = compileSnapshot(snap);
   const rule = matchIp(ip, compiled);
   if (!rule) return null;

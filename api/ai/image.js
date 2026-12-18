@@ -26,7 +26,7 @@ export async function handleAiImage(request, env, corsHeaders) {
   const userId = await getUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  // AI 链路不做限流（与 chat 保持一致）：成本由模型侧额度兜底。
+  // 限流由路由表统一声明 ai_image 档位（10 次/分钟），与 chat 各自独立计数。
   const keys = String(env.AGNES_API_KEYS || env.AGNES_API_KEY || '')
     .split(',').map(s => s.trim()).filter(Boolean);
   if (!keys.length) {

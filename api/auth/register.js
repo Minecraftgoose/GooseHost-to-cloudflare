@@ -47,7 +47,7 @@ export async function handleRegister(request, env, corsHeaders) {
   const __limited = await requireRateLimit(request, env, 'reg_email', email, corsHeaders);
   if (__limited) return __limited;
 
-  // 统一邮箱守卫：gh_block_rules 快照（支持后台增删 / observe 模式）+ 静态种子兜底
+  // 统一邮箱守卫：只认 gh_block_rules 快照（支持后台增删 / observe 模式），快照不可用即拒绝注册
   const guard = await assertEmailAllowed(request, env, email);
   if (!guard.allowed) {
     return jsonResp({ error: guard.error }, 400, corsHeaders);
@@ -89,7 +89,15 @@ export async function handleRegister(request, env, corsHeaders) {
   }
 
   // 走到这里才是真用户：新注册，或「未确认邮箱」重发验证邮件（identities 非空）。
-  if (authData.id) await recordSignupIp(request, env, authData.id);
+  let warning = null;
+  if (authData.id) {
+    const recorded = await recordSignupIp(request, env, authData.id);
+    if (!recorded) {
+      // 不阻断注册，但把「后续删号联动封禁可能缺 IP」显式留在响应与日志里。
+      console.warn('[register] 注册来源 IP 未记录，后续安全审计可能不完整', { uid: authData.id });
+      warning = '注册来源 IP 记录失败，后续安全审计可能不完整';
+    }
+  }
 
-  return jsonResp({ success: true }, 200, corsHeaders);
+  return jsonResp({ success: true, ...(warning ? { warning } : {}) }, 200, corsHeaders);
 }

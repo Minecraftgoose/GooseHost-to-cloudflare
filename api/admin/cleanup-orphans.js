@@ -17,6 +17,10 @@ import { readBody } from '../utils/guard.js';
 const BUCKETS = ['sites', 'md', 'projects'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_GROUPS = 200;
+// 单次请求硬上限：列目录在分页循环里就中止（防止 50 万行 × 3 桶进内存打爆 isolate），
+// 执行模式单批删除数量同样受限，超出要求用 ownerId 缩小范围。
+const MAX_SCAN_PER_BUCKET = 20000;
+const MAX_DELETE_OBJECTS = 20000;
 
 export async function handleAdminCleanupOrphans(request, env, corsHeaders) {
   const __b = await readBody(request, corsHeaders, { allowEmpty: true });
@@ -48,7 +52,7 @@ export async function handleAdminCleanupOrphans(request, env, corsHeaders) {
 
     const scans = await Promise.all(BUCKETS.map(async bucket => {
       const prefix = ownerId ? `${ownerId}/` : '';
-      const paths = await listAllFiles(env, bucket, prefix);
+      const paths = await listAllFiles(env, bucket, prefix, MAX_SCAN_PER_BUCKET);
       const doomed = [];
       let localSkipped = 0;
       for (const p of paths) {
@@ -101,6 +105,13 @@ export async function handleAdminCleanupOrphans(request, env, corsHeaders) {
       return jsonResp({ success: true, ...report }, 200, corsHeaders);
     }
 
+    if (orphanFiles > MAX_DELETE_OBJECTS) {
+      return jsonResp({
+        error: `本次待删 ${orphanFiles} 个对象超过上限 ${MAX_DELETE_OBJECTS}，请用 ownerId 缩小范围`,
+        ...report,
+      }, 400, corsHeaders);
+    }
+
     // 第二遍：真正删除，逐桶分批 + 一次重试
     for (const bucket of BUCKETS) {
       const doomed = doomedByBucket[bucket];
@@ -115,6 +126,8 @@ export async function handleAdminCleanupOrphans(request, env, corsHeaders) {
 
     return jsonResp({ success: report.errors.length === 0, ...report }, 200, corsHeaders);
   } catch (err) {
-    return jsonResp({ error: err.message }, 500, corsHeaders);
+    const overLimit = String(err.message).includes('超过上限');
+    return jsonResp({ error: err.message, hint: overLimit ? '请用 ownerId 缩小范围后重试' : undefined },
+      overLimit ? 400 : 500, corsHeaders);
   }
 }

@@ -35,7 +35,9 @@ function isBlockableIp(ip, env) {
  * 站点记录与 Auth 账号删除后就查不到，必须在删除之前跑。
  * 用一次 listUsers + 一次 .in() 查询覆盖整批，避免把子请求数吃满。
  */
-export async function collectDeleteContext(supabase, env, uids) {
+export async function collectDeleteContext(supabase, env, uids, flags = {}) {
+  const strictEmail = flags.blockEmail === true;
+  const strictIp = flags.blockSignupIp === true;
   const ids = [...new Set((uids || []).map(x => String(x || '').trim()).filter(Boolean))];
   const ctx = new Map(ids.map(id => [id, { email: '', ips: new Set(), signupIp: '' }]));
   if (!ids.length) return ctx;
@@ -51,13 +53,19 @@ export async function collectDeleteContext(supabase, env, uids) {
   // listUsers 失败时逐项兜底（单项删除只多 1 次请求）
   if (userRes?.error) {
     console.error('[delete-block] listUsers 失败:', userRes.error.message);
+    const failures = [];
     await Promise.all(ids.map(async (uid) => {
       try {
         const r = await supabase.auth.admin.getUserById(uid);
         const u = r?.data?.user || r?.data;
         if (u?.email) emailMap.set(uid, String(u.email).toLowerCase());
-      } catch (_) { /* 邮箱缺失时该 uid 不生成邮箱规则 */ }
+        else failures.push(uid);
+      } catch (_) { failures.push(uid); }
     }));
+    // 严格模式：邮箱采集不完整就不能保证「删号后拉黑邮箱」，直接中止删除。
+    if (strictEmail && failures.length) {
+      throw new Error('无法读取待删除用户的邮箱，联动封禁不完整，已中止删除');
+    }
   }
 
   const siteIps = new Map();
@@ -68,6 +76,9 @@ export async function collectDeleteContext(supabase, env, uids) {
     }
   } else {
     console.error('[delete-block] 站点 IP 查询失败:', siteRes.error.message);
+    if (strictIp && ids.some(id => !kvMap.get(id))) {
+      throw new Error('无法读取用户站点 IP，联动封禁不完整，已中止删除');
+    }
   }
 
   for (const uid of ids) {
@@ -114,7 +125,7 @@ export function buildDeleteBlockRules(ctx, uids, flags, env) {
 
 /** 一次性 upsert（同值已存在的观察规则直接升级为拦截），随后重发快照 */
 export async function applyDeleteBlockRules(supabase, env, rules) {
-  const report = { written: 0, skipped: 0, errors: [], snapshot: null };
+  const report = { written: 0, skipped: 0, errors: [], snapshot: null, complete: true, warning: null };
   const rows = [];
   for (const r of rules) {
     const n = normalizeRule(r);
@@ -137,11 +148,12 @@ export async function applyDeleteBlockRules(supabase, env, rules) {
     err = e;
   }
 
-  // 万一表上没有 (kind,value) 唯一约束，退化成逐条查后写，且限量避免打满子请求。
+  // 万一表上没有 (kind,value) 唯一约束，退化成逐条查后写。
+  // rows 最多 MAX_RULES(24) 条，不再限量丢弃——丢弃的那部分以前会静默变成「没封成」。
   if (err) {
     console.error('[delete-block] upsert 失败，走逐条兜底:', err.message);
     report.written = 0;
-    for (const row of rows.slice(0, 8)) {
+    for (const row of rows) {
       try {
         const q = await supabase.from('gh_block_rules')
           .select('id, mode, enabled').eq('kind', row.kind).eq('value', row.value).maybeSingle();
@@ -155,7 +167,6 @@ export async function applyDeleteBlockRules(supabase, env, rules) {
         report.written += 1;
       } catch (e2) { report.errors.push(row.value + ': ' + e2.message); }
     }
-    if (rows.length > 8) report.errors.push(`剩余 ${rows.length - 8} 条规则未写入（逐条兜底上限）`);
   }
 
   try {
@@ -163,5 +174,7 @@ export async function applyDeleteBlockRules(supabase, env, rules) {
   } catch (e) {
     report.errors.push('快照发布失败：' + e.message);
   }
+  report.complete = report.errors.length === 0 && report.written === rows.length;
+  if (!report.complete) report.warning = '联动封禁规则未完整写入，删除操作已中止';
   return report;
 }

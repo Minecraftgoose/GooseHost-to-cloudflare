@@ -118,18 +118,18 @@ export const ROUTES = [
   R('DELETE', '/api/proj-file/:slug/:path*', handleDeleteProjectFile, { rate: 'proj_write', key: true, a: p => [p[2], p.slice(3).join('/')] }),
 
   // ---- 管理员 ----
-  R('GET', '/api/admin/coins', handleAdminCoins, { role: 'admin' }),
+  R('GET', '/api/admin/coins', handleAdminCoins, { role: 'admin', rate: 'admin_read' }),
   R('POST', '/api/admin/coins/adjust', handleAdminCoinAdjust, { rate: 'admin_write', role: 'write' }),
   R('POST', '/api/admin/coins/config', handleAdminCoinConfig, { rate: 'admin_write', role: 'write' }),
-  R('GET', '/api/admin/frames', handleAdminFrames, { role: 'admin' }),
-  R('GET', '/api/admin/frames/owners', handleAdminFrameOwners, { role: 'admin' }),
+  R('GET', '/api/admin/frames', handleAdminFrames, { role: 'admin', rate: 'admin_read' }),
+  R('GET', '/api/admin/frames/owners', handleAdminFrameOwners, { role: 'admin', rate: 'admin_read' }),
   R('POST', '/api/admin/frames', handleAdminFrameSave, { rate: 'admin_write', role: 'write' }),
   R('POST', '/api/admin/frames/delete', handleAdminFrameDelete, { rate: 'admin_write', role: 'write' }),
-  R('GET', '/api/admin/stats', handleAdminStats, { role: 'admin' }),
-  R('GET', '/api/admin/users', handleAdminUsers, { role: 'admin' }),
-  R('GET', '/api/admin/users/:uid', handleAdminUserDetail, { role: 'admin', a: p => [p[3]] }),
+  R('GET', '/api/admin/stats', handleAdminStats, { role: 'admin', rate: 'admin_read' }),
+  R('GET', '/api/admin/users', handleAdminUsers, { role: 'admin', rate: 'admin_read' }),
+  R('GET', '/api/admin/users/:uid', handleAdminUserDetail, { role: 'admin', rate: 'admin_read', a: p => [p[3]] }),
   R('GET', '/api/admin/sites', handleAdminSites, { role: 'admin', rate: 'normal' }),
-  R('GET', '/api/admin/site/:slug', handleAdminSiteDetail, { role: 'admin', a: p => [p[3]] }),
+  R('GET', '/api/admin/site/:slug', handleAdminSiteDetail, { role: 'admin', rate: 'admin_read', a: p => [p[3]] }),
   R('POST', '/api/admin/site/:slug', handleAdminSiteUpdate, { rate: 'admin_write', role: 'write', a: p => [p[3]] }),
   R('POST', '/api/admin/delete-site', handleAdminDeleteSite, { rate: 'admin_write', role: 'write' }),
   R('POST', '/api/admin/delete-user', handleAdminDeleteUser, { rate: 'admin_write', role: 'write' }),
@@ -140,7 +140,7 @@ export const ROUTES = [
   R('*', '/api/admin/block-rules', handleAdminBlockRules, { role: m => m === 'GET' ? 'admin' : 'write', rate: 'admin_write', a: () => [''] }),
   R('*', '/api/admin/block-rules/:sub', handleAdminBlockRules, { role: m => m === 'GET' ? 'admin' : 'write', rate: 'admin_write', a: p => [p[3]] }),
   R('DELETE', '/api/admin/user/:uid', handleAdminDeleteUser, { rate: 'admin_write', role: 'write', a: p => [p[3]] }),
-  R('GET', '/api/admin/announcement', handleAdminGetAnnouncement, { role: 'admin' }),
+  R('GET', '/api/admin/announcement', handleAdminGetAnnouncement, { role: 'admin', rate: 'admin_read' }),
   R('POST', '/api/admin/announcement', handleAdminAnnouncement, { rate: 'admin_write', role: 'write' }),
   R('GET', '/api/admin/play/stats', handleAdminPlayStats, { role: 'admin', rate: 'normal' }),
   R('GET', '/api/admin/play/posts', handleAdminPlayPosts, { role: 'admin', rate: 'normal' }),
@@ -205,6 +205,14 @@ export function scopeAllows(method, parts) {
   return !!(r && r.key);
 }
 
+/** 角色通过后把 UID 注入请求上下文；解析不到就明确 401，绝不把 null 传下去。 */
+async function resolveAndBindUid(request, env, corsHeaders) {
+  const uid = await getUserId(request, env);
+  if (!uid) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
+  bindRequestUid(request, uid);
+  return null;
+}
+
 /** 管理员角色闸门：统一在路由分发前执行 */
 export async function checkRole(request, env, route, method, corsHeaders) {
   if (!route.role) return null;
@@ -212,12 +220,10 @@ export async function checkRole(request, env, route, method, corsHeaders) {
   if (!need) return null;
   const role = await getAdminRole(request, env);
   if (need === 'admin' && role !== null) {
-    bindRequestUid(request, await getUserId(request, env));
-    return null;
+    return await resolveAndBindUid(request, env, corsHeaders);
   }
   if (need === 'write' && role === 'write') {
-    bindRequestUid(request, await getUserId(request, env));
-    return null;
+    return await resolveAndBindUid(request, env, corsHeaders);
   }
   return jsonResp({
     error: role === 'readonly' ? '只读管理员仅可查看，不能执行写操作' : 'Admin only',

@@ -92,7 +92,7 @@ export async function handleAdminSiteDetail(request, env, corsHeaders, slugEncod
     return jsonResp({ site }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-site-detail] failed:', slug, err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }
@@ -157,7 +157,7 @@ export async function handleAdminSiteUpdate(request, env, corsHeaders, slugEncod
     return jsonResp({ success: true }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-site-update] failed:', slug, err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }

@@ -30,6 +30,7 @@ export const RATE_LIMIT = {
   ai_image:      { limit: 10, windowSec: 60 },
   ai_search:     { limit: 20, windowSec: 60 },
   admin_write:   { limit: 20, windowSec: 60 },
+  admin_read:    { limit: 100, windowSec: 60 },
   proj_write:    { limit: 10, windowSec: 60 },
   site_read:        { limit: 120, windowSec: 60 },
   site_read_strict: { limit: 20,  windowSec: 60 },
@@ -49,6 +50,7 @@ const SHORT_BINDING = Object.freeze({
   ai_image:     'RL_10_60',
   ai_search:    'RL_20_60',
   admin_write:  'RL_20_60',
+  admin_read:   'RL_100_60',
   proj_write:   'RL_10_60',
   site_read:        'RL_120_60',
   site_read_strict: 'RL_20_60',
@@ -60,8 +62,9 @@ const LONG_ACTIONS = new Set([
   'forgot_ip', 'forgot_email', 'reset', 'delete_acct',
 ]);
 
+/** 无 IP 时返回空串，不再制造所有无头请求共用的 'unknown' 维度。 */
 function getClientIP(request) {
-  return getClientIp(request) || 'unknown';
+  return getClientIp(request) || '';
 }
 
 async function hashDim(text) {
@@ -106,6 +109,11 @@ function failClosed(action, cfg, reason) {
 
 export async function checkRateLimit(request, env, action = 'normal', keyExtra = null) {
   const cfg = RATE_LIMIT[action] || RATE_LIMIT.normal;
+  // 没有可判定维度时明确拒绝：绝不把「取不到 IP」合并成一个共享桶，
+  // 也绝不静默放行——两者都会让限流形同虚设。
+  if (!keyExtra && !getClientIP(request)) {
+    return failClosed(action, cfg, '缺少 CF-Connecting-IP，无法判定限流维度');
+  }
   const dim = keyExtra ? String(keyExtra).trim().toLowerCase() : getClientIP(request);
   const bindingName = SHORT_BINDING[action];
 

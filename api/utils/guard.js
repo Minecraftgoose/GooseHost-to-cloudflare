@@ -7,13 +7,16 @@ import { getUserId, isApiKeyRequest } from './jwt.js';
 /** 请求体硬上限：任何 JSON 入口都不得先解码再校验。 */
 export const DEFAULT_BODY_LIMIT = 2 * 1024 * 1024;
 
-/** 读取 JSON，Content-Length 与字符数双重前置校验。 */
+/** 读取 JSON，Content-Length 与 UTF-8 字节数双重前置校验。 */
 export async function readJson(request, limit = DEFAULT_BODY_LIMIT, allowEmpty = false) {
   const declared = Number(request.headers.get('Content-Length') || 0);
   if (declared > limit) return { error: { error: '请求体过大' }, status: 413 };
   let text;
   try { text = await request.text(); } catch { return { error: { error: '请求体读取失败' }, status: 400 }; }
-  if (text.length > limit) return { error: { error: '请求体过大' }, status: 413 };
+  // 字符数超过上限必然字节数也超过；接近上限时再按 UTF-8 字节数精确判定（中文占 3 字节）。
+  if (text.length > limit || new TextEncoder().encode(text).byteLength > limit) {
+    return { error: { error: '请求体过大' }, status: 413 };
+  }
   if (allowEmpty && !text.trim()) return { body: {} };
   try { return { body: JSON.parse(text) }; }
   catch { return { error: { error: 'Invalid JSON body' }, status: 400 }; }

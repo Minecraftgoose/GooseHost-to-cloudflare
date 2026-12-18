@@ -78,7 +78,7 @@ export async function handleAdminUsers(request, env, corsHeaders) {
     return jsonResp(await listAdminUsersCore(makeSupabase(env), env, sp), 200, corsHeaders);
   } catch (err) {
     console.error('[admin-users] failed:', err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }

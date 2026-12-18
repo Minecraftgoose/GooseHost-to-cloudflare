@@ -78,7 +78,7 @@ async function callStorageRpcPage(env, fn, body, limit, offset) {
  *   · 检测「服务端忽略 offset」：相邻两页首行相同立即抛错，绝不无限循环
  * 这样即使桶里有 10 万个对象也不会被 PostgREST 的 db-max-rows 静默截断。
  */
-async function listRpcAll(env, fn, body) {
+async function listRpcAll(env, fn, body, maxItems = Infinity) {
   const pageSize = rpcPageSize(env);
   const out = [];
   let prevFirst = null;
@@ -88,6 +88,9 @@ async function listRpcAll(env, fn, body) {
     if (rows.length && rows[0].path === prevFirst) {
       throw new Error(`RPC ${fn} 分页未生效（offset 被忽略），已中止以避免重复/漏文件`);
     }
+    if (out.length + rows.length > maxItems) {
+      throw new Error(`RPC ${fn} 结果超过上限 ${maxItems} 个对象，请缩小范围后重试`);
+    }
     if (rows.length) prevFirst = rows[0].path;
     out.push(...rows);
     if (rows.length < pageSize) return out;
@@ -96,11 +99,11 @@ async function listRpcAll(env, fn, body) {
 }
 
 /** 单前缀：一次（或按行数分页）RPC */
-export async function listAllFileItems(env, bucket, prefix = '') {
+export async function listAllFileItems(env, bucket, prefix = '', maxItems = Infinity) {
   return await listRpcAll(env, 'admin_list_storage_files', {
     p_bucket_id: bucket,
     p_prefix: prefix,
-  });
+  }, maxItems);
 }
 
 /** 多前缀：一次（或按行数分页）RPC 查完 N 个站点的文件 */
@@ -113,8 +116,8 @@ export async function listFilesByPrefixes(env, bucket, prefixes) {
 }
 
 /** 兼容只关心路径的调用方（cleanup-orphans、删除清理） */
-export async function listAllFiles(env, bucket, prefix = '') {
-  return (await listAllFileItems(env, bucket, prefix)).map(i => i.path);
+export async function listAllFiles(env, bucket, prefix = '', maxItems = Infinity) {
+  return (await listAllFileItems(env, bucket, prefix, maxItems)).map(i => i.path);
 }
 
 /**

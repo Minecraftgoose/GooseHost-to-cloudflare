@@ -50,7 +50,8 @@ export async function applyCreateQuota({ env, supabase, corsHeaders, plan, userI
             p_add_mb: plan.needCoins
         });
     } catch (e) {
-        return { ok: false, err: jsonResp({ error: e.message }, 500, corsHeaders), keepSite: true };
+        console.error('[create-quota] 扩容 RPC 失败:', e?.message || e);
+        return { ok: false, err: jsonResp({ error: '鹅币服务暂不可用，请稍后重试' }, 502, corsHeaders), keepSite: true };
     }
 
     if (result?.error) {

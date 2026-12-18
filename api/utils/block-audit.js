@@ -13,8 +13,8 @@ async function hashActor(raw) {
   } catch { return 'unknown'; }
 }
 
-export function recordBlockHit(request, env, { rule, kind, actorRaw, path }) {
-  runInBackground(request, async () => {
+export async function recordBlockHit(request, env, { rule, kind, actorRaw, path }) {
+  await runInBackground(request, async () => {
     const actor = await hashActor(actorRaw);
     await callRpc(env, 'admin_block_hit', {
       p_rule_id: rule?.id ?? null,

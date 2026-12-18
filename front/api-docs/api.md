@@ -268,7 +268,7 @@ curl https://page.goose.gs.cn/api/me \
 | 每账号密钥数量 | **20** 个 |
 | 有效期 | 不过期，仅手动吊销 |
 | 吊销生效 | 立即（KV 删除后数秒内全网生效） |
-| 管理接口限流 | 每 IP 每 60 秒 **10** 次 |
+| API 密钥管理接口限流 | 每 IP 每 60 秒 **10** 次 |
 | 单密钥权限 | 单一全权限，等价于账号本身 |
 
 ---
@@ -598,7 +598,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 
 | 接口 | 限制 |
 |------|------|
-| `/api/register` | 每 IP 每小时 5 次（锁定 1 小时） |
+| `/api/register` | 注册档：每 IP 每小时 5 次；另叠加创建档每 IP 每 60 秒 2 次（锁定 10 分钟）与邮箱档每小时 3 次 |
 | `/api/create` | 每 IP 每 60 秒 2 次（锁定 10 分钟） |
 | `/api/update` | 每 IP 每 60 秒 10 次 |
 | `/api/me` (PUT) | 每 IP 每 60 秒 20 次 |
@@ -608,7 +608,7 @@ Authorization: Bearer gooseh-3C4oW5TsKpQr7XvN2mHd9LzYbAFgE1uGm
 | `/api/delete-account` | 每 IP 每小时 3 次 |
 | `/api/tokens` | 每 IP 每 60 秒 10 次 |
 | `/api/file` (GET) | 每 IP 每 10 秒 10 次 |
-| 其他 GET 接口 | 每 IP 每 60 秒 100 次 |
+| 其他 GET 接口 | 每 IP 每 60 秒 100 次（后台读接口 `admin_read` 同档；后台写接口为 20 次/分钟） |
 
 ---
 

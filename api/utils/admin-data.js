@@ -6,12 +6,12 @@
 //
 // v2 的原则（不留后患）：
 //   · 单一事实来源：auth.users + gh_site，不建影子表、不做数据同步；
-//   · 过滤 / 排序 / 分页 / 聚合 / JOIN 全部下推到 Postgres（sql/admin_perf.sql）；
+//   · 过滤 / 排序 / 分页 / 聚合 / JOIN 全部下推到 Postgres（由数据库迁移提供函数）；
 //   · 因此 Worker 端**没有任何缓存**，也就不需要 invalidate：写完立刻可读，
 //     跨 Worker 实例永远一致，refresh=1 退化为无操作（仅保留参数兼容前端）；
 //   · 所有 RPC 都是 SECURITY DEFINER，只暴露展示字段，权限仅授予 service_role。
 //
-// 需要的函数：见仓库 sql/admin_perf.sql（部署前在 Supabase SQL Editor 执行一次）。
+// 需要的函数由数据库迁移提供（部署前在 Supabase SQL Editor 执行一次）。
 // 若函数缺失，rpc() 会抛出带 migrationHint 的错误，handler 统一返回 503 指引，
 // 而不是静默退化回全量扫描。
 
@@ -20,7 +20,7 @@ import { getPublicBaseUrl } from './site-url.js';
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SITE_COLS = 'id, name, type, owner_id, ip_address, created_at, updated_at, visit_count';
 
-const MIGRATION_HINT = '管理后台数据库函数未安装，请在 Supabase SQL Editor 执行 sql/admin_perf.sql 后重试';
+const MIGRATION_HINT = '管理后台数据库函数未安装，请在 Supabase SQL Editor 执行数据库迁移后重试';
 const MISSING_FN_RE = /could not find the function|function\s+public\.|does not exist|pgrst202|42883|schema cache/i;
 
 /** 统一 RPC 调用：把「函数不存在」变成可识别、可给出指引的错误 */
@@ -146,7 +146,7 @@ export async function listUsersPage(supabase, sp) {
   return {
     users: list.map(userViewFromRow),
     pagination: pagePayload({ page, limit, offset }, total, list.length),
-    meta: { source: 'postgres-rpc', migration: 'sql/admin_perf.sql' },
+    meta: { source: 'postgres-rpc', migration: 'admin_perf' },
   };
 }
 
@@ -171,7 +171,7 @@ export async function listSitesPage(supabase, env, sp) {
   return {
     sites: list.map(r => siteView(r, null, env)),
     pagination: pagePayload({ page, limit, offset }, total, list.length),
-    meta: { source: 'postgres-rpc', migration: 'sql/admin_perf.sql' },
+    meta: { source: 'postgres-rpc', migration: 'admin_perf' },
   };
 }
 
@@ -187,7 +187,7 @@ export async function overviewStats(supabase, env) {
     ...siteView(s, null, env),
     url: `${base}${buildSitePath(s)}`,
   }));
-  payload.meta = { source: 'postgres-rpc', migration: 'sql/admin_perf.sql' };
+  payload.meta = { source: 'postgres-rpc', migration: 'admin_perf' };
   return payload;
 }
 

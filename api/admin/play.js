@@ -111,7 +111,7 @@ export async function handleAdminPlayPosts(request, env, corsHeaders) {
     }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-play-posts] failed:', err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }
@@ -178,7 +178,7 @@ export async function handleAdminPlayComments(request, env, corsHeaders) {
     }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-play-comments] failed:', err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }
@@ -226,7 +226,7 @@ export async function handleAdminPlayPostDetail(request, env, corsHeaders, postI
     }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-play-post-detail] failed:', postId, err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }
@@ -261,7 +261,7 @@ export async function handleAdminDeletePlayPost(request, env, corsHeaders, postI
     }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-play-delete-post] failed:', postId, err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }
@@ -297,7 +297,7 @@ export async function handleAdminDeletePlayComment(request, env, corsHeaders, co
     }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-play-delete-comment] failed:', commentId, err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }
@@ -324,7 +324,7 @@ export async function handleAdminPlayStats(request, env, corsHeaders) {
     }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-play-stats] failed:', err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/admin_perf.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'admin_perf' } : {}) },
       err.status || 502, corsHeaders);
   }
 }

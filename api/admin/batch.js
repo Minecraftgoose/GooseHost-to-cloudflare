@@ -52,8 +52,20 @@ export async function batchUsersCore(supabase, env, body, adminId) {
     blockSignupIp: body?.blockSignupIp === true,
   };
   const needBlock = action === 'delete' && (flags.blockEmail || flags.blockSignupIp);
-  // 删除前采集，避免站点与 Auth 账号消失后拿不到邮箱 / IP。
-  const ctx = needBlock ? await collectDeleteContext(supabase, env, parsed.ids) : null;
+  // 联动封禁在删除之前完整落地，任何一环不完整就中止整批，不留「删完却没封成」的空洞。
+  let blockRules = null;
+  if (needBlock) {
+    const ctx = await collectDeleteContext(supabase, env, parsed.ids, flags);
+    const plan = buildDeleteBlockRules(ctx, parsed.ids, flags, env);
+    if (plan.skipped.length) {
+      return { status: 503, data: { error: '联动封禁信息不完整，已中止删除', skipped: plan.skipped } };
+    }
+    blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
+    blockRules.skipped += plan.skipped.length;
+    if (!blockRules.complete) {
+      return { status: 503, data: { error: '联动封禁未完整写入，已中止删除', blockRules } };
+    }
+  }
 
   const worker = async (uid) => {
     if (uid === adminId) throw new Error(SELF_BLOCK);
@@ -64,16 +76,8 @@ export async function batchUsersCore(supabase, env, body, adminId) {
   const report = await runBatch(parsed.ids, worker,
     action === 'delete' ? CONCURRENCY.userDelete : CONCURRENCY.userBan);
 
-  let blockRules = null;
-  if (ctx) {
+  if (blockRules) {
     const done = report.results.filter(r => r.ok).map(r => r.id);
-    try {
-      const plan = buildDeleteBlockRules(ctx, done, flags, env);
-      blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
-      blockRules.skipped += plan.skipped.length;
-    } catch (err) {
-      blockRules = { written: 0, skipped: 0, errors: [err.message], snapshot: null };
-    }
     await forgetSignupIps(env, done);
   }
   return {

@@ -58,18 +58,20 @@ function view(k) {
   };
 }
 
-/** 列出某用户的所有 Key：新索引 + 旧数组索引去重合并。 */
+/** 列出某用户的所有 Key：新索引 + 旧数组索引去重合并。
+ *  索引读取失败一律抛错：调用方（创建 Key / 列举 / 批量吊销）必须明确失败，
+ *  绝不能把「查不到」当成「0 把」，否则会绕过 20 把上限。 */
 export async function listUserKeys(userId, env) {
-  if (!kvOk(env)) return [];
+  if (!kvOk(env)) throw new Error('API Key 服务未配置');
   const kv = env.API_KEYS_KV;
   const byId = new Map();
   try {
     const { keys = [] } = await kv.list({ prefix: ukeyPrefix(userId) });
-    const rows = await Promise.all(keys.map(k => kv.get(k.name, 'json').catch(() => null)));
+    const rows = await Promise.all(keys.map(k => kv.get(k.name, 'json')));
     for (const row of rows) if (row && row.id) byId.set(String(row.id), row);
   } catch (err) {
     console.error('[apikey] 索引读取失败:', err?.message || err);
-    return [];
+    throw new Error('API Key 索引暂不可用，请稍后重试');
   }
   try {
     const legacy = (await kv.get(`user:${userId}`, 'json')) || [];
@@ -103,7 +105,13 @@ export async function resolveApiKey(plain, env) {
 
 export async function createUserKey(userId, name, env) {
   if (!kvOk(env)) return { ok: false, status: 503, error: 'API Key 服务未配置，请联系管理员' };
-  const existing = await listUserKeys(userId, env);
+  let existing;
+  try {
+    existing = await listUserKeys(userId, env);
+  } catch (err) {
+    // 读不到上限就绝不创建新 Key（fail-closed）
+    return { ok: false, status: 503, error: err.message };
+  }
   if (existing.length >= MAX_KEYS_PER_USER) {
     return { ok: false, status: 400, error: `每个账号最多创建 ${MAX_KEYS_PER_USER} 个 API Key` };
   }

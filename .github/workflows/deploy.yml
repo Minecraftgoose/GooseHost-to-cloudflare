@@ -52,7 +52,6 @@ jobs:
           printf '%s' "${{ secrets.SUPABASE_URL }}" | npx wrangler secret put SUPABASE_URL
           printf '%s' "${{ secrets.SUPABASE_ANON_KEY }}" | npx wrangler secret put SUPABASE_ANON_KEY
           printf '%s' "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-          printf '%s' "${{ secrets.CRON_SECRET }}" | npx wrangler secret put CRON_SECRET
 
           if [ -n "$AI_API_KEYS" ]; then
             echo "Pushing AI_API_KEYS..."
@@ -90,7 +89,7 @@ jobs:
           echo "### Worker 部署完成" >> "$GITHUB_STEP_SUMMARY"
           echo '- 项目：`gh-site-api-production`' >> "$GITHUB_STEP_SUMMARY"
           echo '- 分支：`${{ github.ref_name }}`' >> "$GITHUB_STEP_SUMMARY"
-          echo '> SQL 迁移顺序：`sql/admin_perf.sql` → `sql/storage_rpc_patch.sql` → `sql/access_control.sql`（幂等，缺任一会返回带指引的错误）' >> "$GITHUB_STEP_SUMMARY"
+          echo '> 数据库函数由 Supabase 迁移提供，缺失时接口会返回带指引的 503' >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================================
   # 2) 前端：Cloudflare Pages（gh-site-frontend，生产分支 main）

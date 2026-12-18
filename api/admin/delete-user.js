@@ -57,24 +57,27 @@ export async function handleAdminDeleteUser(request, env, corsHeaders, fallbackU
   try {
     const { makeSupabase } = await import('../utils/supabase.js');
     const supabase = makeSupabase(env);
-    // 站点记录与 Auth 账号删掉后就查不到邮箱与 IP，必须先采集。
-    const ctx = (flags.blockEmail || flags.blockSignupIp)
-      ? await collectDeleteContext(supabase, env, [targetUserId]) : null;
-    const r = await deleteUserCore(supabase, env, targetUserId);
+    // 联动封禁必须在删除之前完整落地：账号/站点删掉后就查不到邮箱与 IP，
+    // 任何一环不完整都直接中止，不再「删完了才发现没封成」。
     let blockRules = null;
-    if (ctx) {
-      try {
-        const plan = buildDeleteBlockRules(ctx, [targetUserId], flags, env);
-        blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
-        blockRules.skipped += plan.skipped.length;
-      } catch (err) {
-        blockRules = { written: 0, skipped: 0, errors: [err.message], snapshot: null };
+    if (flags.blockEmail || flags.blockSignupIp) {
+      const ctx = await collectDeleteContext(supabase, env, [targetUserId], flags);
+      const plan = buildDeleteBlockRules(ctx, [targetUserId], flags, env);
+      if (plan.skipped.length) {
+        return jsonResp({ error: '联动封禁信息不完整，已中止删除', skipped: plan.skipped }, 503, corsHeaders);
       }
-      await forgetSignupIps(env, [targetUserId]);
+      blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
+      blockRules.skipped += plan.skipped.length;
+      if (!blockRules.complete) {
+        return jsonResp({ error: '联动封禁未完整写入，已中止删除', blockRules }, 503, corsHeaders);
+      }
     }
+    const r = await deleteUserCore(supabase, env, targetUserId);
+    if (blockRules) await forgetSignupIps(env, [targetUserId]);
     return jsonResp({ success: true, userId: targetUserId, ...r, ...(blockRules ? { blockRules } : {}) }, 200, corsHeaders);
   } catch (err) {
     console.error('[admin-delete-user] failed:', targetUserId, err.message);
-    return jsonResp({ error: err.message, partial: true }, err.status || 500, corsHeaders);
+    const status = err.status || (String(err.message).includes('中止删除') ? 503 : 500);
+    return jsonResp({ error: err.message, partial: true }, status, corsHeaders);
   }
 }

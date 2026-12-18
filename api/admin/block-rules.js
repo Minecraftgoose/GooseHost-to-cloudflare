@@ -120,7 +120,7 @@ export async function handleAdminBlockRules(request, env, corsHeaders, subPath) 
     return jsonResp({ error: '不支持的操作' }, 405, corsHeaders);
   } catch (err) {
     console.error('[admin-block-rules] failed:', err.message);
-    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'sql/access_control.sql' } : {}) },
+    return jsonResp({ error: err.message, ...(err.missingMigration ? { migration: 'access_control' } : {}) },
       err.status || 500, corsHeaders);
   }
 }

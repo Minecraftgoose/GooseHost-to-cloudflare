@@ -32,7 +32,12 @@ export async function handleListTokens(request, env, corsHeaders) {
   const userId = await currentUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
-  const keys = await listUserKeys(userId, env);
+  let keys;
+  try {
+    keys = await listUserKeys(userId, env);
+  } catch (err) {
+    return jsonResp({ error: err.message }, 503, corsHeaders);
+  }
   return jsonResp({ keys, max: MAX_KEYS_PER_USER }, 200, corsHeaders);
 }
 
