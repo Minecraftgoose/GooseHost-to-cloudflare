@@ -137,11 +137,11 @@
             if (!cur) return;
             var l = JSON.parse(cur);
             if (l && l.nonce === nonce) localStorage.removeItem(LOCK_KEY);
-        } catch (e) { /* 清理失败无妨，锁有 TTL 会自动过期 */ }
+        } catch (e) { console.warn('[auth-session.js] 清理失败无妨，锁有 TTL 会自动过期', e && e.message ? e.message : ''); }
     }
 
     function publish(type) {
-        try { if (bc) bc.postMessage({ type: type, ts: Date.now() }); } catch (e) {}
+        try { if (bc) bc.postMessage({ type: type, ts: Date.now() }); } catch (e) { console.warn('[auth-session.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
     }
 
     /**
@@ -168,11 +168,11 @@
             }
             function cleanup() {
                 clearTimeout(timer);
-                if (bc) { try { bc.removeEventListener('message', onMsg); } catch (e) {} }
+                if (bc) { try { bc.removeEventListener('message', onMsg); } catch (e) { console.warn('[auth-session.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); } }
                 global.removeEventListener('storage', onStorage);
             }
 
-            if (bc) { try { bc.addEventListener('message', onMsg); } catch (e) {} }
+            if (bc) { try { bc.addEventListener('message', onMsg); } catch (e) { console.warn('[auth-session.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); } }
             global.addEventListener('storage', onStorage);
 
             // 有可能在我们挂监听之前对方就已经刷好了
@@ -219,7 +219,7 @@
                 localStorage.setItem('sb_token', data.access_token);
                 if (data.refresh_token) localStorage.setItem('sb_refresh_token', data.refresh_token);
                 if (data.user) localStorage.setItem('sb_user', JSON.stringify(data.user));
-            } catch (e) {}
+            } catch (e) { console.warn('[auth-session.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             publish('refreshed');
             return { ok: true, fatal: false };
         }
@@ -306,7 +306,7 @@
             localStorage.removeItem('sb_user');
             localStorage.removeItem('sb_refresh_token');
             localStorage.removeItem(LOCK_KEY);
-        } catch (e) {}
+        } catch (e) { console.warn('[auth-session.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         publish('logout');
     }
 
@@ -317,7 +317,7 @@
     function logout(redirect) {
         clearSession();
         if (redirect) {
-            try { location.href = redirect; } catch (e) {}
+            try { location.href = redirect; } catch (e) { console.warn('[auth-session.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         }
     }
 
@@ -326,10 +326,10 @@
         if (e && e.data && e.data.type === 'logout' && !global.__ghLoggingOut) {
             global.__ghLoggingOut = true;
             clearSession();
-            try { location.href = '/login/'; } catch (err) {}
+            try { location.href = '/login/'; } catch (err) { console.warn('[auth-session.js] 忽略非关键异常', typeof err !== 'undefined' ? (err && err.message) || err : ''); }
         }
     }
-    if (bc) { try { bc.addEventListener('message', onMsg); } catch (e) {} }
+    if (bc) { try { bc.addEventListener('message', onMsg); } catch (e) { console.warn('[auth-session.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); } }
 
     /* ---------------------------------------------------------------
      * apiFetch：替代裸 fetch

@@ -50,11 +50,12 @@ export async function readBody(request, corsHeaders, opts = {}) {
 export async function requireRateLimit(request, env, action = 'normal', keyExtra = null, corsHeaders = {}) {
   const rl = await checkRateLimit(request, env, action, keyExtra);
   if (rl.allowed) return null;
+  const retry = Math.max(1, Math.ceil(rl.resetIn || 60));
   return jsonResp({
     error: rl.locked
       ? `操作过于频繁，请在 ${Math.ceil((rl.resetIn || 60) / 60)} 分钟后重试`
       : '请求过于频繁，请稍后再试',
-    retryAfter: Math.ceil(rl.resetIn || 60),
-  }, 429, corsHeaders);
+    retryAfter: retry,
+  }, 429, { ...corsHeaders, 'Retry-After': String(retry) });
 }
 

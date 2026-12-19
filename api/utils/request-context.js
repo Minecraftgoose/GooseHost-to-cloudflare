@@ -11,6 +11,7 @@
 
 const contexts = new WeakMap();
 const authUids = new WeakMap();
+const authUsers = new WeakMap();
 
 export function bindRequestContext(request, ctx) {
   if (ctx && typeof ctx.waitUntil === 'function') contexts.set(request, ctx);
@@ -23,6 +24,15 @@ export function bindRequestUid(request, uid) {
 
 export function getRequestUid(request) {
   return authUids.get(request) || null;
+}
+
+/** 凭证校验时顺手带出的用户简要信息（id/email/nickname），避免 handler 再发一次 /auth/v1/user。 */
+export function bindRequestUser(request, brief) {
+  if (brief) authUsers.set(request, brief);
+}
+
+export function getRequestUser(request) {
+  return authUsers.get(request) || null;
 }
 
 /**

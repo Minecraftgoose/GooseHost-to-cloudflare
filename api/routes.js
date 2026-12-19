@@ -86,7 +86,7 @@ export const ROUTES = [
 
   // ---- 会话接口 ----
   R('GET', '/api/me', handleGetMe, { key: true }),
-  R('PUT', '/api/me', handleUpdateMe, { rate: 'me_update' }),
+  R('PUT', '/api/me', handleUpdateMe, { rate: 'me_update', session: true }),
   R('GET', '/api/coins', handleCoinAccount),
   R('GET', '/api/coins/create-options', handleCoinCreateOptions),
   R('POST', '/api/coins/checkin', handleCoinCheckin, { rate: 'coin_checkin' }),
@@ -95,11 +95,11 @@ export const ROUTES = [
   R('GET', '/api/frames/mine', handleFramesMine),
   R('POST', '/api/frames/purchase', handleFramePurchase, { rate: 'coin_purchase' }),
   R('POST', '/api/frames/equip', handleFrameEquip, { rate: 'me_update' }),
-  R('GET', '/api/tokens', handleListTokens, { session: true }),
+  R('GET', '/api/tokens', handleListTokens, { rate: 'normal', session: true }),
   R('POST', '/api/tokens', handleCreateToken, { session: true, rate: 'token_manage' }),
   R('DELETE', '/api/tokens/:id', handleRevokeToken, { session: true, rate: 'token_manage', a: p => [p[2]] }),
   R('POST', '/api/macos/submit', handleMacosSubmit, { session: true, rate: 'normal' }),
-  R('GET', '/api/macos/status', handleMacosStatus, { session: true, key: true }),
+  R('GET', '/api/macos/status', handleMacosStatus, { rate: 'normal', session: true, key: true }),
   R('POST', '/api/delete-account', handleDeleteAccount, { session: true, rate: 'delete_acct' }),
 
   // ---- AI ----
@@ -114,8 +114,8 @@ export const ROUTES = [
   R('GET', '/api/my-sites', handleMySites, { session: true, key: true, rate: 'normal' }),
   R('GET', '/api/file/:slug', handleGetFile, { session: true, key: true, rate: 'rapid', a: p => [p[2]] }),
   R('GET', '/api/file/:prefix/:slug', handleGetFile, { session: true, key: true, rate: 'rapid', a: p => [p[3]] }),
-  R('GET', '/api/site-files/:slug', handleSiteFiles, { session: true, key: true, a: p => [p[2]] }),
-  R('GET', '/api/proj-file/:slug/:path*', handleGetProjectFile, { session: true, key: true, a: p => [p[2], p.slice(3).join('/')] }),
+  R('GET', '/api/site-files/:slug', handleSiteFiles, { rate: 'normal', session: true, key: true, a: p => [p[2]] }),
+  R('GET', '/api/proj-file/:slug/:path*', handleGetProjectFile, { rate: 'normal', session: true, key: true, a: p => [p[2], p.slice(3).join('/')] }),
   R('PUT', '/api/proj-file/:slug/:path*', handlePutProjectFile, { session: true, rate: 'proj_write', key: true, a: p => [p[2], p.slice(3).join('/')] }),
   R('DELETE', '/api/proj-file/:slug/:path*', handleDeleteProjectFile, { session: true, rate: 'proj_write', key: true, a: p => [p[2], p.slice(3).join('/')] }),
 
@@ -152,10 +152,10 @@ export const ROUTES = [
   R('DELETE', '/api/admin/play/comment/:id', handleAdminDeletePlayComment, { session: true, role: 'write', rate: 'admin_write', a: p => [p[4]] }),
 
   // ---- 广场 ----
-  R('GET', '/api/play/posts', handlePlayListPosts, { session: 'optional', key: true }),
+  R('GET', '/api/play/posts', handlePlayListPosts, { rate: 'normal', session: 'optional', key: true }),
   R('POST', '/api/play/posts', handlePlayCreatePost, { session: true, authMsg: '请先登录', rate: 'play_write' }),
-  R('GET', '/api/play/my-sites', handlePlayMySites, { session: true, authMsg: '请先登录', key: true }),
-  R('GET', '/api/play/feed', handlePlayFeed, { session: true, authMsg: '请先登录', key: true }),
+  R('GET', '/api/play/my-sites', handlePlayMySites, { rate: 'normal', session: true, authMsg: '请先登录', key: true }),
+  R('GET', '/api/play/feed', handlePlayFeed, { rate: 'normal', session: true, authMsg: '请先登录', key: true }),
   R('POST', '/api/play/follow', handlePlayFollow, { session: true, authMsg: '请先登录', rate: 'play_write' }),
   R('DELETE', '/api/play/follow/:uid', handlePlayUnfollow, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
   R('DELETE', '/api/play/comments/:id', handlePlayDeleteComment, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
@@ -163,20 +163,20 @@ export const ROUTES = [
   R('POST', '/api/play/posts/:id/comments', handlePlayCreateComment, { session: true, authMsg: '请先登录', rate: 'play_comment', a: p => [p[3]] }),
   R('POST', '/api/play/posts/:id/like', handlePlayLike, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
   R('DELETE', '/api/play/posts/:id/like', handlePlayUnlike, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
-  R('GET', '/api/play/posts/:id', handlePlayPostDetail, { session: 'optional', a: p => [p[3]] }),
+  R('GET', '/api/play/posts/:id', handlePlayPostDetail, { rate: 'normal', session: 'optional', a: p => [p[3]] }),
   R('DELETE', '/api/play/posts/:id', handlePlayDeletePost, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
-  R('GET', '/api/play/profile/:id', handlePlayGetProfile, { session: 'optional', key: true, a: p => [p[3]] }),
-  R('GET', '/api/play/profile/:id/posts', handlePlayProfilePosts, { session: 'optional', key: true, a: p => [p[3]] }),
+  R('GET', '/api/play/profile/:id', handlePlayGetProfile, { rate: 'normal', session: 'optional', key: true, a: p => [p[3]] }),
+  R('GET', '/api/play/profile/:id/posts', handlePlayProfilePosts, { rate: 'normal', session: 'optional', key: true, a: p => [p[3]] }),
   R('GET', '/api/play/profile/:id/following', handlePlayFollowList, { a: p => [p[3], 'following'] }),
   R('GET', '/api/play/profile/:id/followers', handlePlayFollowList, { a: p => [p[3], 'followers'] }),
 
   // ---- 公开站点访问 ----
-  R('GET', '/s/:slug', handleServeSite, { a: p => [p[1]] }),
-  R('GET', '/md/:slug', handleServeSite, { a: p => [p[1]] }),
-  R('GET', '/p/:slug', handleServeProject, { a: p => [p[1], ''] }),
-  R('HEAD', '/p/:slug', handleServeProject, { a: p => [p[1], ''] }),
-  R('GET', '/p/:slug/:path*', handleServeProject, { a: p => [p[1], p.slice(2).join('/')] }),
-  R('HEAD', '/p/:slug/:path*', handleServeProject, { a: p => [p[1], p.slice(2).join('/')] }),
+  R('GET', '/s/:slug', handleServeSite, { rate: ['site_read', 'site_read_site'], a: p => [p[1]] }),
+  R('GET', '/md/:slug', handleServeSite, { rate: ['site_read', 'site_read_site'], a: p => [p[1]] }),
+  R('GET', '/p/:slug', handleServeProject, { rate: ['site_read', 'site_read_site'], a: p => [p[1], ''] }),
+  R('HEAD', '/p/:slug', handleServeProject, { rate: ['site_read', 'site_read_site'], a: p => [p[1], ''] }),
+  R('GET', '/p/:slug/:path*', handleServeProject, { rate: ['site_read', 'site_read_site'], a: p => [p[1], p.slice(2).join('/')] }),
+  R('HEAD', '/p/:slug/:path*', handleServeProject, { rate: ['site_read', 'site_read_site'], a: p => [p[1], p.slice(2).join('/')] }),
 ];
 
 /** 编译路径模板：末尾 :x* 吞掉剩余段（至少一段） */
@@ -199,12 +199,6 @@ export function matchRoute(method, parts) {
     if (ok) return r;
   }
   return null;
-}
-
-/** API Key 作用域：只放行路由表里显式登记 key:true 的接口 */
-export function scopeAllows(method, parts) {
-  const r = matchRoute(method, parts);
-  return !!(r && r.key);
 }
 
 export async function checkRole(request, env, route, method, corsHeaders) {

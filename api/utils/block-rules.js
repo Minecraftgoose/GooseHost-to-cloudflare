@@ -2,7 +2,7 @@
 //
 // 事实来源：public.gh_block_rules（Postgres），后台写规则时把整包编译成快照
 // 写到 Workers KV 的 gh:block:rules:current。本模块每个请求只读一次 KV binding，
-// 不做跨请求内存缓存（上一轮已证实 isolate 内 Map 会跨实例不一致）。
+// 不做跨请求内存缓存：isolate 内 Map 会跨实例不一致。
 //
 // KV 最终一致：规则变更后最多约 60 秒全网可见（用户已确认可接受）。
 // 这是「低频写的配置」，不是强一致业务数据，所以不需要 invalidate 动作。
@@ -249,7 +249,7 @@ export async function evaluateBlock(request, env, pathname, pathParts) {
   const snap = await loadBlockSnapshot(env, request);
   if (!snap.rules || !snap.rules.length) return null;
   // 有生效规则却拿不到客户端 IP：无法判定，明确失败（主入口转成 503），
-  // 不能像旧版那样 return null 让封禁整体被绕过。
+  // 不能用 return null 让封禁整体被绕过。
   if (!ip) throw new Error('缺少 CF-Connecting-IP，访问控制规则无法判定');
   const compiled = compileSnapshot(snap);
   const rule = matchIp(ip, compiled);

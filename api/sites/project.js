@@ -3,7 +3,7 @@
 import { unzipSync } from 'fflate';
 import { isValidSlug } from '../utils/jwt.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
-import { jsonResp } from '../utils/response.js';
+import { jsonResp, makeResponse } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { runInBackground } from '../utils/request-context.js';
@@ -253,12 +253,11 @@ export async function handleServeProject(request, env, corsHeaders, slug, subPat
     const isDirIndex = cand === 'index.html' || cand === 'index.md'
       || cand.endsWith('/index.html') || cand.endsWith('/index.md');
     if (isDirIndex && !hasTrailingSlash && !rawRel.includes('.')) {
-      return new Response(null, {
+      return makeResponse(null, {
         status: 301,
-        headers: {
-          'Location': url.pathname + '/' + url.search,
-          'Cache-Control': 'public, max-age=3600'
-        }
+        contentType: 'text/plain; charset=utf-8',
+        cache: 'public, max-age=3600',
+        headers: { 'Location': url.pathname + '/' + url.search }
       });
     }
 
@@ -268,13 +267,18 @@ export async function handleServeProject(request, env, corsHeaders, slug, subPat
     }
     const dot = cand.lastIndexOf('.');
     const ext = dot === -1 ? '' : cand.slice(dot + 1).toLowerCase();
-    const mime = MIME[ext] || 'text/plain; charset=utf-8';
+    // svg / xml 可携带脚本，按纯文本返回；html 补 CSP 防 base 劫持与表单外带。
+    // 用户站点与平台主站同源，localStorage 里的令牌仍需独立源才能彻底隔离。
+    const scriptable = ext === 'svg' || ext === 'xml';
+    const mime = scriptable ? 'text/plain; charset=utf-8' : (MIME[ext] || 'text/plain; charset=utf-8');
+    const extra = (ext === 'html' || ext === 'htm')
+      ? { 'Content-Security-Policy': "object-src 'none'; base-uri 'none'; form-action 'none'" }
+      : {};
 
-    return new Response(res.body, {
-      headers: {
-        'Content-Type': mime,
-        'Cache-Control': 'public, max-age=60'
-      }
+    return makeResponse(res.body, {
+      contentType: mime,
+      cache: 'public, max-age=60',
+      headers: extra
     });
   }
 

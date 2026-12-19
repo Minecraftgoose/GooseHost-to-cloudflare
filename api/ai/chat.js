@@ -1,5 +1,5 @@
 
-import { jsonResp } from '../utils/response.js';
+import { jsonResp, makeResponse } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
 import { getRequestUid } from '../utils/request-context.js';
 const DEFAULT_BASE = 'https://open.bigmodel.cn/api/paas/v4';
@@ -26,7 +26,7 @@ const PROVIDERS = {
     // 官方说明：thinking 默认开启、默认 effort 为 high；reasoning_effort 取值 low/high/max。
     extraBody: { thinking: { type: 'enabled' }, reasoning_effort: 'high' },
     // 官方明确：思维模式下 temperature / presence_penalty / frequency_penalty 不生效
-    // （为兼容旧软件不会报错，但会被忽略）。故开启 thinking 时不再透传 temperature，
+    // 部分模型不接受该参数（不报错但忽略）。故开启 thinking 时不再透传 temperature，
     // 避免出现「以为调了温度、实际没效果」的误解。
     noTemperatureWithThinking: true
   },
@@ -175,7 +175,7 @@ function buildBody(model, payload, env, stream, providerOverride) {
     body.tool_choice = payload.tool_choice || 'auto';
   }
   // DeepSeek 官方文档（Thinking Mode）：思维模式下 temperature / presence_penalty /
-  // frequency_penalty 不生效——为兼容旧软件不会报错，但值会被忽略。
+  // frequency_penalty 部分模型不生效：不报错，但值会被忽略。
   // 既然本预设默认开启 thinking，就不再透传 temperature，避免误导排查方向。
   const thinkingOn = body.thinking && body.thinking.type === 'enabled';
   if (typeof payload.temperature === 'number'
@@ -184,13 +184,10 @@ function buildBody(model, payload, env, stream, providerOverride) {
   }
   return body;
 }
-function sseHeaders(corsHeaders, model, keyIdx, keyCount, errors, elapsedMs) {
+function sseHeaders(model, keyIdx, keyCount, errors, elapsedMs) {
   const h = {
-    'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-cache, no-transform',
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no',
-    ...corsHeaders,
     'X-Copilot-Model': model
   };
   if (typeof elapsedMs === 'number') h['X-Copilot-Elapsed'] = String(elapsedMs);
@@ -412,26 +409,27 @@ export async function handleAiChat(request, env, corsHeaders) {
                     choices: [{ delta: { content: '\n\n> 上游连接中断：' + msg + '（已收到的内容仍然有效）' } }]
                   }) + '\n\n'));
                   ctrl.enqueue(enc.encode('data: [DONE]\n\n'));
-                } catch (_) { }
-                try { ctrl.close(); } catch (_) { }
+                } catch (_) { console.warn('[chat] 流已关闭，中断提示写入跳过'); }
+                try { ctrl.close(); } catch (_) { console.warn('[chat] 流关闭重复调用'); }
               }
             },
-            cancel(reason) { try { reader.cancel(reason); } catch (_) { } }
+            cancel(reason) { try { reader.cancel(reason); } catch (_) { console.warn('[chat] reader 取消失败'); } }
           });
-          return new Response(guarded, {
+          return makeResponse(guarded, {
             status: 200,
-            headers: sseHeaders(corsHeaders, model, r.keyIdx, keyList.length, errors, elapsed)
+            contentType: 'text/event-stream; charset=utf-8',
+            cache: 'no-cache, no-transform',
+            corsHeaders,
+            headers: sseHeaders(model, r.keyIdx, keyList.length, errors, elapsed)
           });
         }
         const headers = {
-          'Content-Type': 'application/json; charset=utf-8',
-          ...corsHeaders,
           'X-Copilot-Model': model,
           'X-Copilot-Elapsed': String(elapsed)
         };
         if (keyList.length > 1) headers['X-Copilot-Key'] = `${r.keyIdx}/${keyList.length}`;
         if (errors.length) headers['X-Copilot-Fallback'] = errors.join(' | ');
-        return new Response(r.text, { status: r.status, headers });
+        return makeResponse(r.text, { status: r.status, corsHeaders, headers });
       }
       if (r.fatalModel) break;
       if (round < MAX_ROUNDS && r.wait > 0) {

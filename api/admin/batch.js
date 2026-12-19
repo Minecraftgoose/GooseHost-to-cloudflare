@@ -5,7 +5,7 @@
 // POST /api/admin/batch-sites  { siteNames }
 //
 // 批量采用「逐项独立执行 + 完整报告」：某一项失败不影响其它项，前端能逐条看到结果。
-// 删除仍严格复用上一轮修复的「先删 Storage 文件、成功后再删记录」逻辑。
+// 删除严格遵循「先删 Storage 文件、成功后再删记录」。
 
 import { jsonResp } from '../utils/response.js';
 import { UUID_RE } from '../utils/admin-data.js';

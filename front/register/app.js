@@ -40,7 +40,7 @@
             return t;
         }
         function resetCaptcha() {
-            if (captchaSiteKey) { try { window.GHCaptcha.reset('register'); } catch (e) {} }
+            if (captchaSiteKey) { try { window.GHCaptcha.reset('register'); } catch (e) { console.warn('[register/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); } }
         }
 
         function activateDotBg() {

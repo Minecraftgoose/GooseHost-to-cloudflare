@@ -72,6 +72,12 @@ async function hashDim(text) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
 }
 
+/** 闸门链上的限流 RPC 挂在所有写接口的关键路径上，超时必须比业务 RPC 短得多。 */
+function rateRpcTimeoutMs(env) {
+  const n = Number(env?.RATE_LIMIT_RPC_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.max(n, 300), 8000) : 2500;
+}
+
 async function checkBySql(env, action, dim, cfg) {
   const hashed = await hashDim(`${action}:${dim}`);
   const data = await callRpc(env, 'admin_rate_check', {
@@ -80,7 +86,7 @@ async function checkBySql(env, action, dim, cfg) {
     p_limit: cfg.limit,
     p_window_sec: cfg.windowSec,
     p_lockout_sec: cfg.lockoutSec || 0,
-  });
+  }, { timeoutMs: rateRpcTimeoutMs(env) });
   if (!data || typeof data.allowed !== 'boolean') throw new Error('admin_rate_check 返回格式异常');
   return {
     allowed: data.allowed,

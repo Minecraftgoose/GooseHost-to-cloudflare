@@ -1,17 +1,17 @@
-// ===== 管理后台公共数据层（v2：数据库内分页 / 聚合）=====
+// ===== 管理后台公共数据层（数据库内分页 / 聚合）=====
 //
-// 旧版把「全部 Auth 用户 + 全部 gh_site 行」分页拉回 Worker，再在内存里
-// filter / sort / slice(25)，还配了一个只在单个 isolate 内有效、被 refresh=1
-// 绕过的 Map 缓存。数据量一上来就是 O(全站) 的延迟，且跨节点数据不一致。
+// 不在 Worker 里分页拉回「全部 Auth 用户 + 全部 gh_site 行」再做内存
+// filter / sort / slice(25)：那是 O(全站) 的延迟，且任何 isolate 内缓存
+// 都会跨节点不一致。全部下推 Postgres，一次 RPC 拿到该页。
 //
-// v2 的原则（不留后患）：
+// 实现约定：
 //   · 单一事实来源：auth.users + gh_site，不建影子表、不做数据同步；
 //   · 过滤 / 排序 / 分页 / 聚合 / JOIN 全部下推到 Postgres（由数据库迁移提供函数）；
 //   · 因此 Worker 端**没有任何缓存**，也就不需要 invalidate：写完立刻可读，
 //     跨 Worker 实例永远一致，refresh=1 退化为无操作（仅保留参数兼容前端）；
 //   · 所有 RPC 都是 SECURITY DEFINER，只暴露展示字段，权限仅授予 service_role。
 //
-// 需要的函数由数据库迁移提供（部署前在 Supabase SQL Editor 执行一次）。
+// 需要的数据库函数由 Supabase 迁移提供（部署前在 SQL Editor 执行一次）。
 // 若函数缺失，rpc() 会抛出带 migrationHint 的错误，handler 统一返回 503 指引，
 // 而不是静默退化回全量扫描。
 

@@ -8,7 +8,7 @@
         if (typeof indexedDB !== 'undefined' && indexedDB.deleteDatabase) {
             indexedDB.deleteDatabase('goosehost_copilot_vfs');
         }
-    } catch (e) { }
+    } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
 
     // 统一走后端代理 /api/ai/chat：模型与 API Key 一律由服务端（AI_API_KEYS /
     // AI_PROVIDER / AI_MODEL 等环境变量）配置，前端不再支持自定义 endpoint / apiKey / model。
@@ -39,10 +39,10 @@
             var id = localStorage.getItem(ENGINE_KEY);
             var found = ENGINES.filter(function (e) { return e.id === id; })[0];
             if (found) currentEngine = found;
-        } catch (e) { }
+        } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
     }
     function saveEnginePref() {
-        try { localStorage.setItem(ENGINE_KEY, currentEngine.id); } catch (e) { }
+        try { localStorage.setItem(ENGINE_KEY, currentEngine.id); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
     }
     function isAgnes() { return currentEngine.provider === 'agnes'; }
 
@@ -170,7 +170,7 @@
     function apiBase() {
         try {
             if (typeof API_URL !== 'undefined' && API_URL) return String(API_URL).replace(/\/$/, '');
-        } catch (e) { }
+        } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         if (window.API_URL) return String(window.API_URL).replace(/\/$/, '');
         return 'https://page.goose.gs.cn';
     }
@@ -204,18 +204,18 @@
     function copConfirm(title, message) {
         try {
             if (typeof showConfirm === 'function') return showConfirm(title, message);
-        } catch (e) { }
+        } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         return Promise.resolve(window.confirm(title + '\n' + message));
     }
     function refreshDashboard() {
-        try { if (typeof loadSites === 'function') loadSites(); } catch (e) { }
+        try { if (typeof loadSites === 'function') loadSites(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
     }
     function dashToast(msg, type) {
-        try { if (typeof showToast === 'function') showToast(msg, type || 'success'); } catch (e) { }
+        try { if (typeof showToast === 'function') showToast(msg, type || 'success'); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
     }
     function siteDigest() {
         var list = [];
-        try { if (window.allSites && window.allSites.length) list = window.allSites; } catch (e) { }
+        try { if (window.allSites && window.allSites.length) list = window.allSites; } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         if (!list.length) return '';
         var lines = list.slice(0, 60).map(function (s) {
             return '- ' + s.name + ' [' + (s.type || 'html') + '] 访问 ' + (s.visit_count || 0)
@@ -351,7 +351,7 @@
         var b = s.lastIndexOf('}');
         if (b > 0) tries.push(s.slice(0, b + 1));
         for (var i = 0; i < tries.length; i++) {
-            try { var v = JSON.parse(tries[i]); if (v && typeof v === 'object') return v; } catch (e) { }
+            try { var v = JSON.parse(tries[i]); if (v && typeof v === 'object') return v; } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         }
         return null;
     }
@@ -366,7 +366,7 @@
             return out;
         }
         if (t.charAt(0) === '{') {
-            try { return JSON.parse(t) || {}; } catch (e) { }
+            try { return JSON.parse(t) || {}; } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             var fixed = repairJson(t);
             if (fixed) return fixed;
         }
@@ -913,7 +913,7 @@
             } catch (e) {
                 out.push('· API 连通性探测：失败（' + (e && e.message ? e.message : e) + '）');
             }
-        } catch (e) { }
+        } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         return out;
     }
 
@@ -949,7 +949,7 @@
             body: buildChatBody(messages, false)
         }, 120000);
         var data = null;
-        try { data = await res.json(); } catch (e) { }
+        try { data = await res.json(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         if (!res.ok) {
             var detail = (data && data.error) || ('AI 请求失败（HTTP ' + res.status + '）');
             if (data && Array.isArray(data.tried) && data.tried.length) {
@@ -1065,7 +1065,7 @@
         // 流式过程中就把 <tool_call> 及其未闭合的前半段藏掉，
         // 否则用户会看到一串原始标签先闪一遍再消失。
         var shown = text;
-        try { if (typeof isAgnes === 'function' && isAgnes()) shown = stripToolCallText(text || ''); } catch (e) { }
+        try { if (typeof isAgnes === 'function' && isAgnes()) shown = stripToolCallText(text || ''); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         safeRender(el, renderMarkdown(shown || ''));
         scrollMsgsToEnd();
     }
@@ -1073,7 +1073,7 @@
         if (!el) return;
         el.classList.remove('cop-streaming');
         var shown2 = text;
-        try { if (typeof isAgnes === 'function' && isAgnes()) shown2 = stripToolCallText(text || ''); } catch (e) { }
+        try { if (typeof isAgnes === 'function' && isAgnes()) shown2 = stripToolCallText(text || ''); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         safeRender(el, renderMarkdown(shown2 || ''));
         var turn = el.parentNode && el.parentNode.parentNode;
         if (turn && turn.classList) turn.classList.remove('cop-streaming');
@@ -1191,7 +1191,7 @@
         if (used && cb.onModel) cb.onModel(used);
         if (!res.ok) {
             var data = null;
-            try { data = await res.json(); } catch (e) { }
+            try { data = await res.json(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             var detail = (data && data.error) || ('AI 请求失败（HTTP ' + res.status + '）');
             if (data && Array.isArray(data.tried) && data.tried.length) {
                 detail += '\n已尝试：' + data.tried.join('；');
@@ -1201,7 +1201,7 @@
         var ct = (res.headers.get('Content-Type') || '').toLowerCase();
         if (ct.indexOf('text/event-stream') === -1) {
             var j = null;
-            try { j = await res.json(); } catch (e) { }
+            try { j = await res.json(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             if (j && j.choices && j.choices[0]) {
                 var m = j.choices[0].message || {};
                 if (cb.onDelta && m.content) cb.onDelta(m.content, m.content);
@@ -1220,7 +1220,7 @@
                 var r = await reader.read();
                 if (r.done) break;
                 if (aborted) {
-                    try { await reader.cancel(); } catch (e) { }
+                    try { await reader.cancel(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
                     break;
                 }
                 var dataLines = parse(r.value);
@@ -1253,7 +1253,7 @@
                 }
             }
         } finally {
-            try { reader.releaseLock(); } catch (e) { }
+            try { reader.releaseLock(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             if (currentAbort === controller) currentAbort = null;
         }
         var msg = { role: 'assistant', content: content };
@@ -1276,7 +1276,7 @@
                 body: JSON.stringify({ query: q })
             }, 20000);
             var data = null;
-            try { data = await res.json(); } catch (e) { }
+            try { data = await res.json(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             if (!res.ok || !data) {
                 return { ok: false, error: (data && data.error) || ('检索失败（HTTP ' + res.status + '）') };
             }
@@ -1294,7 +1294,7 @@
             body: JSON.stringify({ prompt: prompt, size: size || '1024x1024' })
         }, 120000);
         var data = null;
-        try { data = await res.json(); } catch (e) { }
+        try { data = await res.json(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         if (!res.ok) throw new Error((data && data.error) || ('生图失败（HTTP ' + res.status + '）'));
         if (!data || !data.url) throw new Error('生图返回缺少图片地址');
         return data;
@@ -1360,7 +1360,7 @@
                             try {
                                 tnode = pushTool(call.name, call.args);
                                 tstop = startToolTimer(tnode);
-                            } catch (uiErr) { }
+                            } catch (uiErr) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof uiErr !== 'undefined' ? (uiErr && uiErr.message) || uiErr : ''); }
                             try {
                                 tout = await execTool(call.name, call.args);
                             } catch (te) {
@@ -1532,7 +1532,7 @@
         stopBtn.onclick = function () {
             aborted = true;
             if (currentAbort) {
-                try { currentAbort.abort(); } catch (e) { }
+                try { currentAbort.abort(); } catch (e) {  console.warn('[dashboard/copilot.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
                 currentAbort = null;
             }
         };

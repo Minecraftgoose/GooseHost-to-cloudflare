@@ -1,6 +1,6 @@
 // ===== 站点存储清理工具（数据库 RPC 直查 storage.objects）=====
 //
-// 根治目标：Worker 端不再对 Storage List API 做任何递归 / 逐站点请求。
+// 设计约束：Worker 端不对 Storage List API 做任何递归 / 逐站点请求。
 // 列文件改为一次 SQL RPC 查 storage.objects；删文件改为「按桶聚合路径 → 分批 remove」。
 // 请求数从 O(目录数 / 站点数) 变成 O(文件数 / 每页行数 + 文件数 / 每批条数)。
 //
@@ -10,12 +10,12 @@
 //   project → projects 桶：<owner_id>/<slug>/<任意子路径>
 //
 // 关键不变量（既有测试守着，别破坏）：
-//   · supabase-js v2 的 remove() 返回 { data, error }，不抛异常，必须显式检查 error
+//   · supabase-js 的 remove() 返回 { data, error }，不抛异常，必须显式检查 error
 //   · 调用方先删文件、确认成功后再删 gh_site；失败时记录保留、用户可重试
 //   · 对不存在的路径幂等（Storage DELETE 未命中时返回 200 / 空 data）
 //   · 列文件 / 反推路径失败一律变成 Error 返回，绝不「当成没文件」——否则会造孤儿
 //   · storage.objects.name 是完整对象键（已含 owner/slug 目录），RPC 直接返回它，
-//     不再像旧版那样拼 `${prefix}${it.name}`
+//     路径由 RPC 直接返回，不再手工拼接前缀
 //
 // RPC 调用统一走 utils/rpc.js，本模块不引 supabase-js，避免依赖链循环。
 

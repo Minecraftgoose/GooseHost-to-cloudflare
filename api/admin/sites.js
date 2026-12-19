@@ -1,6 +1,6 @@
 // ===== 管理员 - 站点列表 =====
 //
-// v2：public.admin_site_page() 在数据库内 JOIN auth.users 出所有者，
+// public.admin_site_page() 在数据库内 JOIN auth.users 出所有者，
 // 并完成类型/所有者/关键词过滤、排序、分页与总数统计，一次 RPC 返回当前页。
 // 不再为补所有者邮箱而拉全量 Auth 用户，也不再拉全量 gh_site 在内存里排序。
 

@@ -2,9 +2,10 @@
 
 import { marked } from 'marked';
 import { isValidSlug } from '../utils/jwt.js';
-import { makeSupabase, storageUrl } from '../utils/supabase.js';
+import { storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
-import { QUOTA_COLUMNS, quotaFor, utf8Bytes, normalizeSlug } from '../utils/site-quota.js';
+import { quotaFor, utf8Bytes, normalizeSlug } from '../utils/site-quota.js';
+import { loadOwnedSite } from '../utils/site-auth.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { readBody } from '../utils/guard.js';
 import { getRequestUid } from '../utils/request-context.js';
@@ -29,21 +30,9 @@ export async function handleUpdate(request, env, corsHeaders) {
   }
 
   try {
-    const supabase = makeSupabase(env);
-
-    const { data: site, error: siteError } = await supabase
-      .from('gh_site')
-      .select(QUOTA_COLUMNS)
-      .eq('name', actualSlug)
-      .maybeSingle();
-
-    if (siteError || !site) {
-      return jsonResp({ error: 'Site not found' }, 404, corsHeaders);
-    }
-
-    if (site.owner_id !== userId) {
-      return jsonResp({ error: 'Forbidden' }, 403, corsHeaders);
-    }
+    const owned = await loadOwnedSite(env, corsHeaders, actualSlug, userId);
+    if (owned.err) return owned.err;
+    const { site, supabase } = owned;
 
     const isMd = site.type === 'md';
     let html = htmlInput;

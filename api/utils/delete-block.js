@@ -149,7 +149,7 @@ export async function applyDeleteBlockRules(supabase, env, rules) {
   }
 
   // 万一表上没有 (kind,value) 唯一约束，退化成逐条查后写。
-  // rows 最多 MAX_RULES(24) 条，不再限量丢弃——丢弃的那部分以前会静默变成「没封成」。
+  // rows 最多 MAX_RULES(24) 条，全部写入：丢弃任何一条都会静默变成「没封成」。
   if (err) {
     console.error('[delete-block] upsert 失败，走逐条兜底:', err.message);
     report.written = 0;

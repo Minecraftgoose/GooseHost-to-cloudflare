@@ -3,7 +3,7 @@
 // GET /api/admin/users       用户列表：邮箱/名字/UID/注册时间/最后登录时间/站点数
 // GET /api/admin/users/:uid  用户详情：Auth 用户 + 名下站点 + 汇总（SPA 详情页钻取）
 //
-// v2：列表由 public.admin_user_page() 在数据库内完成搜索/排序/分页/站点数聚合，
+// 列表由 public.admin_user_page() 在数据库内完成搜索/排序/分页/站点数聚合，
 // 一次 RPC 返回当前页，不再把全量用户与全量站点搬进 Worker 内存。
 
 import { jsonResp } from '../utils/response.js';
@@ -18,7 +18,7 @@ export async function listAdminUsersCore(supabase, env, sp) {
 export async function adminUserDetailCore(supabase, env, uid) {
   const { data, error } = await supabase.auth.admin.getUserById(uid);
   if (error) throw new Error(`Supabase Auth getUserById 失败: ${error.message || error}`);
-  // supabase-js v2 返回 { data: { user } }；兼容个别版本直接返回 user
+  // supabase-js 返回 { data: { user } }；个别版本直接返回 user
   const raw = data?.user || data;
   const user = publicUser(raw);
   if (!user?.uid) throw new Error('用户不存在');

@@ -172,7 +172,7 @@
                     headers: Object.assign({}, o.headers || {}, { Authorization: `Bearer ${token}` }),
                 }));
                 let data = {};
-                try { data = await res.json(); } catch { }
+                try { data = await res.json(); } catch (e) {  console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
                 return { ok: res.ok, status: res.status, data };
             } catch (e) {
                 // 网络层失败（DNS、边缘策略拦截、连接被重置）时 apiFetch 直接抛错。
@@ -190,7 +190,7 @@
                 if (d && Array.isArray(d.frames)) {
                     d.frames.forEach(f => { if (!frameById(f.id)) frameCatalog.push(f); });
                 }
-            } catch { }
+            } catch (e) {  console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             renderEquippedFrame();
         }
 
@@ -296,7 +296,7 @@
             renderEquippedFrame();
             updateFrameAvatar();
             let saved = '';
-            try { saved = localStorage.getItem(FRAME_PREVIEW_KEY) || ''; } catch { }
+            try { saved = localStorage.getItem(FRAME_PREVIEW_KEY) || ''; } catch (e) {  console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             const visible = frameCatalog.filter(f => f.enabled !== false || frameIsOwned(f.id));
             const pick = id => visible.find(f => f.id === id) || null;
             const first = pick(saved) || pick(frameEquipped) || visible[0];
@@ -371,7 +371,7 @@
                 clearBtn.textContent = '戴回来';
                 clearBtn.onclick = () => selectFrame(lastFrameId);
             }
-            try { localStorage.setItem(FRAME_PREVIEW_KEY, f ? f.id : ''); } catch { }
+            try { localStorage.setItem(FRAME_PREVIEW_KEY, f ? f.id : ''); } catch (e) {  console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             updateFrameAction(f);
         }
 
@@ -544,7 +544,7 @@
                         }
                     }
                 }).catch(() => {});
-            } catch (e) {}
+            } catch (e) { console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         })();
         (function bindShopTabs() {
             document.querySelectorAll('.shop-tab').forEach(t => {
@@ -688,7 +688,7 @@
                 new ResizeObserver(function () { positionTypePill(false); }).observe(bar);
             }
             if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(function () { positionTypePill(false); }).catch(function () {});
+                document.fonts.ready.then(function () { positionTypePill(false); }).catch(function () { });
             }
         })();
 
@@ -1008,7 +1008,7 @@
                     user.raw_user_meta_data.nickname = data.nickname || '';
                     localStorage.setItem('sb_user', JSON.stringify(user));
                 }
-            } catch {  }
+            } catch (e) {   console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         }
 
         async function loadMeProfile() {
@@ -1017,7 +1017,7 @@
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.ok) applyProfile(await res.json());
-            } catch {  }
+            } catch (e) {   console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         }
 
         async function saveMeProfile() {
@@ -1170,7 +1170,7 @@
             try {
                 const r = await coinApi('/api/coins/quota/' + encodeURIComponent(slug));
                 if (r.ok) window.__deployExistingQuota = r.data;
-            } catch { }
+            } catch (e) {  console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
             renderDeployQuotaPreview();
         }
 
@@ -1590,7 +1590,7 @@
             if (next === 3) {
                 setTimeout(() => {
                     try {
-                    } catch (e) {}
+                    } catch (e) { console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
                 }, 300);
             }
         }
@@ -1685,7 +1685,7 @@
                     const ok = await showConfirm('覆盖站点', `站点「${slug}」已存在，提交将覆盖原内容。继续吗？`);
                     if (!ok) return;
                 }
-            } catch { }
+            } catch (e) {  console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
 
             btn.disabled = true;
             btn.innerHTML = '<span class="infinity-btn"></span> 部署中...';
@@ -1947,7 +1947,7 @@
                 } else {
                     txt.innerHTML = '<span style="color:#f9a825;">待审核</span>';
                 }
-            } catch (e) { /* 静默 */ }
+            } catch (e) { console.warn('[dashboard/app.js] 静默', e && e.message ? e.message : ''); }
         }
 
         (function initProjFileDrag() {

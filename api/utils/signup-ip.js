@@ -50,6 +50,8 @@ export async function forgetSignupIps(env, uids) {
   const kv = env?.RATE_LIMIT_KV;
   if (!kv || typeof kv.delete !== 'function') return;
   await Promise.all([...new Set(uids)].map(async (uid) => {
-    try { await kv.delete(PREFIX + uid); } catch (_) { /* 清理失败不影响删除结果 */ }
+    try { await kv.delete(PREFIX + uid); } catch (e) {
+    console.warn('[signup-ip] 来源 IP 记录清理失败（不影响删除结果）:', e?.message || e);
+  }
   }));
 }

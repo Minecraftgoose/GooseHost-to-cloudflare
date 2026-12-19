@@ -221,7 +221,7 @@
         const timeoutMs = opts.timeoutMs || (LONG_TIMEOUT_RE.test(path) ? LONG_TIMEOUT_MS : 15000);
         const res = await GHAuth.apiFetch(url, Object.assign({}, opts, { method: method, headers: headers, timeoutMs: timeoutMs }));
         let data = null;
-        try { data = await res.json(); } catch (_) { /* 允许空响应 */ }
+        try { data = await res.json(); } catch (_) { console.warn('[admin/app.js] 允许空响应', _ && _.message ? _.message : ''); }
         if (res.status === 401) { location.href = '../login/'; throw new Error('登录已过期，请重新登录'); }
         if (!res.ok) {
             const e = new Error((data && (data.error || data.msg)) || ('HTTP ' + res.status));
@@ -242,7 +242,7 @@
         toast(`${label}：响应超时，服务端可能仍在执行，正在核对最新数据…`, 'warn');
         await new Promise(r => setTimeout(r, 2500));
         forceRefresh = true;
-        try { await renderRoute(); } catch (_) { /* GET 也失败时仍保留下面的说明 */ }
+        try { await renderRoute(); } catch (_) { console.warn('[admin/app.js] GET 也失败时仍保留下面的说明', _ && _.message ? _.message : ''); }
         toast('已按最新数据刷新：目标消失即代表删除已完成，请勿重复提交；若仍在请稍后再刷新', 'warn');
     }
     function reportBlockRules(br) {
@@ -321,13 +321,13 @@
         const a = document.activeElement;
         const id = a && a.id;
         let pos = null;
-        try { pos = a && a.selectionStart; } catch (_) { }
+        try { pos = a && a.selectionStart; } catch (_) {  console.warn('[admin/app.js] 忽略非关键异常', typeof _ !== 'undefined' ? (_ && _.message) || _ : ''); }
         await fn();
         if (id) {
             const n = document.getElementById(id);
             if (n) {
                 n.focus();
-                if (pos != null) { try { n.setSelectionRange(pos, pos); } catch (_) { } }
+                if (pos != null) { try { n.setSelectionRange(pos, pos); } catch (_) {  console.warn('[admin/app.js] 忽略非关键异常', typeof _ !== 'undefined' ? (_ && _.message) || _ : ''); } }
             }
         }
     }
@@ -465,7 +465,7 @@
                 b.checked = visible.length > 0 && checkedCount === visible.length;
                 b.indeterminate = checkedCount > 0 && checkedCount < visible.length;
             });
-        } catch (_) { /* 非 DOM 环境（冒烟测试）忽略 */ }
+        } catch (_) { console.warn('[admin/app.js] 非 DOM 环境（冒烟测试）忽略', _ && _.message ? _.message : ''); }
     }
     function openBanModal(ids) {
         pendingBanIds = ids;
@@ -2022,7 +2022,7 @@
                 const badge = document.getElementById('adminRoleBadge');
                 if (badge) badge.hidden = false;
             }
-        } catch (_) { /* 昵称与角色仅展示，失败不影响后台 */ }
+        } catch (_) { console.warn('[admin/app.js] 昵称与角色仅展示，失败不影响后台', _ && _.message ? _.message : ''); }
     }
 
     async function init() {

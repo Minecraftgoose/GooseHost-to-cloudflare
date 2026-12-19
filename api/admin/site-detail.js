@@ -52,7 +52,7 @@ export async function handleAdminSiteDetail(request, env, corsHeaders, slugEncod
     if (!row) return jsonResp({ error: '站点不存在' }, 404, corsHeaders);
 
     // 所有者：优先按 uid 精确取（官方 getUserById）；失败时用一次批量 RPC 兜底。
-    // 旧版在这里回退到「全量 Auth 用户扫描」，Auth 一抖动就把打开一个站点详情
+    // 这里不做「全量 Auth 用户扫描」兜底：Auth 抖动时让接口明确失败，
     // 变成全站用户遍历，属于不可预测的延迟尖刺，已移除。
     let owner = null;
     if (row.owner_id) {

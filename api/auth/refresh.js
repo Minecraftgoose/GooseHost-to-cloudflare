@@ -1,6 +1,6 @@
 // ===== 刷新登录会话 =====
 
-import { jsonResp } from '../utils/response.js';
+import { jsonResp, makeResponse } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
 
 export async function handleRefresh(request, env, corsHeaders) {
@@ -23,10 +23,8 @@ export async function handleRefresh(request, env, corsHeaders) {
       body: JSON.stringify({ refresh_token }),
     });
     const data = await res.json();
-    return new Response(JSON.stringify(data), {
-      status: res.status,
-      headers: { 'Content-Type': 'application/json', ...corsHeaders },
-    });
+    // 含 access_token / refresh_token，必须 no-store + nosniff
+    return makeResponse(JSON.stringify(data), { status: res.status, corsHeaders });
   } catch (err) {
     return jsonResp({ error: err.message }, 500, corsHeaders);
   }

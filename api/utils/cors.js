@@ -46,7 +46,7 @@ const EXPOSE_HEADERS = [
 
 /**
  * 白名单模式下的来源判定。
- * ⚠️ 以前这里「不在白名单就回落成 ALLOWED_ORIGINS[0]」：
+ * ⚠️ 不在白名单时不能回落成 ALLOWED_ORIGINS[0]：
  *    浏览器拿到的 Allow-Origin 与自己的 Origin 不匹配 → CORS 校验失败 →
  *    fetch 直接抛 "NetworkError when attempting to fetch resource"，
  *    而 NetworkError 不携带任何状态码，用户根本无从判断是 429、500 还是域名没配对。

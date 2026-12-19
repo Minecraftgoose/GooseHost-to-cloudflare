@@ -23,7 +23,7 @@ function numEnv(env, key, fallback, min, max) {
 
 async function tavilySearch(query, env) {
   const key = String((env && env.TAVILY_API_KEY) || '').trim();
-  // 区分「未配置」与「检索失败」：以前一律返回 null，
+  // 区分「未配置」与「检索失败」：两者不能一律返回 null，
   // 结果模型只会说「我无法搜索」，用户根本不知道是没配 Key。
   if (!key) return { state: 'unconfigured', hits: null };
   try {

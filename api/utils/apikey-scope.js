@@ -2,16 +2,15 @@
 
 import { isApiKeyRequest } from './jwt.js';
 import { jsonResp } from './response.js';
-import { scopeAllows } from '../routes.js';
 
 /** 未显式登记 key:true 的新接口默认拒绝 */
-export function enforceApiKeyScope(request, env, corsHeaders, method, pathParts) {
+export function enforceApiKeyScope(request, corsHeaders, method, pathParts, route) {
   if (!isApiKeyRequest(request)) return null;
-  if (scopeAllows(method, pathParts)) return null;
+  if (route && route.key) return null;
 
   console.warn('[apikey] blocked out-of-scope request', { method, path: '/' + pathParts.join('/') });
   return jsonResp({
     error: '该接口不支持 API 密钥，请使用登录会话',
-    hint: 'API 密钥仅用于站点管理与文件操作；AI Copilot、广场互动、账号设置需登录后操作',
+    hint: 'API 密钥仅用于站点管理与文件操作；AI Copilot、广场发帖/评论等写操作、账号设置需登录后操作',
   }, 403, corsHeaders);
 }

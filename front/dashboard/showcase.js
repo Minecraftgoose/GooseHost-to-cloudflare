@@ -194,7 +194,7 @@
             dragging = true;
             stopAuto();
             track.classList.add('is-dragging');
-            try { track.setPointerCapture(e.pointerId); } catch (err) {}
+            try { track.setPointerCapture(e.pointerId); } catch (err) { console.warn('[dashboard/showcase.js] 忽略非关键异常', typeof err !== 'undefined' ? (err && err.message) || err : ''); }
         }
         if (moved) {
             e.preventDefault();
@@ -208,7 +208,7 @@
         if (dragging) {
             dragging = false;
             track.classList.remove('is-dragging');
-            try { track.releasePointerCapture(e.pointerId); } catch (err) {}
+            try { track.releasePointerCapture(e.pointerId); } catch (err) { console.warn('[dashboard/showcase.js] 忽略非关键异常', typeof err !== 'undefined' ? (err && err.message) || err : ''); }
             goTo(nearestIndex());
             mayStartAuto();
         }

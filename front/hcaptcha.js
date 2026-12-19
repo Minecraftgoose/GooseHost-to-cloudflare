@@ -55,7 +55,7 @@
 
     function notify(e, ok) {
         if (typeof e.onChange === 'function') {
-            try { e.onChange(ok); } catch (err) { /* 回调异常不影响验证本身 */ }
+            try { e.onChange(ok); } catch (err) { console.warn('[hcaptcha.js] 回调异常不影响验证本身', err && err.message ? err.message : ''); }
         }
     }
 
@@ -79,7 +79,7 @@
         if (!e) return;
         e.token = '';
         if (e.widgetId != null && global.hcaptcha && typeof global.hcaptcha.reset === 'function') {
-            try { global.hcaptcha.reset(e.widgetId); } catch (err) { /* 重置失败时下次提交会给出新提示 */ }
+            try { global.hcaptcha.reset(e.widgetId); } catch (err) { console.warn('[hcaptcha.js] 重置失败时下次提交会给出新提示', err && err.message ? err.message : ''); }
         }
         notify(e, false);
     }
@@ -87,7 +87,7 @@
     function execute(key) {
         var e = entries[key];
         if (!e || e.widgetId == null || !global.hcaptcha || !global.hcaptcha.execute) return;
-        try { global.hcaptcha.execute(e.widgetId); } catch (err) { /* 已显示提示，用户可手动点 */ }
+        try { global.hcaptcha.execute(e.widgetId); } catch (err) { console.warn('[hcaptcha.js] 已显示提示，用户可手动点', err && err.message ? err.message : ''); }
     }
 
     // 主题三态会改 html[data-theme]；hCaptcha 的主题在渲染时定死，只能重建。

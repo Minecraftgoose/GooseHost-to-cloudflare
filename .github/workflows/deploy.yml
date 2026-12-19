@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check frontend asset versions
+        run: node ../scripts/check-asset-versions.mjs
+
       - name: Build (esbuild 打包 index.js -> worker.js)
         run: npm run build
 

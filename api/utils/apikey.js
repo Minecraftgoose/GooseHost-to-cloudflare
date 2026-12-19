@@ -4,7 +4,7 @@
 //   key:<sha256hex>        → { id, userId, name, masked, createdAt, lastUsedAt }
 //   kid:<keyId>            → "<sha256hex>"
 //   ukey:<userId>:<keyId>  → summary（单条索引，避免读改写整包互相覆盖）
-// 兼容：旧版 user:<userId> 数组索引仍会被读取，用于迁移与批量吊销兜底。
+// 兼容历史数据：user:<userId> 数组索引仍会被读取，用于迁移与批量吊销兜底。
 
 const PREFIX = 'gooseh-';
 const RANDOM_BYTES = 24;
@@ -78,7 +78,7 @@ export async function listUserKeys(userId, env) {
     for (const row of Array.isArray(legacy) ? legacy : []) {
       if (row && row.id && !byId.has(String(row.id))) byId.set(String(row.id), row);
     }
-  } catch { /* 旧索引不存在属于正常情况 */ }
+  } catch (e) { console.warn('[apikey] 历史数组索引读取失败（按不存在处理）:', e?.message || e); }
   return [...byId.values()].map(view);
 }
 
@@ -99,7 +99,7 @@ export async function resolveApiKey(plain, env) {
       const row = await env.API_KEYS_KV.get(idxKey, 'json');
       if (row) await env.API_KEYS_KV.put(idxKey, JSON.stringify({ ...row, ...patch }));
     }
-  } catch (_) { /* 统计回写失败不影响鉴权 */ }
+  } catch (e) { console.warn('[apikey] lastUsedAt 回写失败（不影响鉴权）:', e?.message || e); }
   return rec;
 }
 
@@ -171,7 +171,7 @@ export async function revokeAllUserKeys(userId, env) {
   try {
     const legacy = (await kv.get(`user:${userId}`, 'json')) || [];
     for (const k of Array.isArray(legacy) ? legacy : []) if (k?.id) ids.add(String(k.id));
-  } catch { /* 旧索引不存在属于正常情况 */ }
+  } catch (e) { console.warn('[apikey] 历史数组索引读取失败（按不存在处理）:', e?.message || e); }
 
   let revoked = 0;
   for (const id of ids) {
@@ -187,7 +187,9 @@ export async function revokeAllUserKeys(userId, env) {
       console.error('[apikey] 批量吊销单条失败:', err?.message || err);
     }
   }
-  try { await kv.delete(`user:${userId}`); } catch { /* 旧索引清理失败不影响主记录已失效 */ }
+  try { await kv.delete(`user:${userId}`); } catch (e) {
+    console.warn('[apikey] 历史数组索引清理失败（主记录已失效）:', e?.message || e);
+  }
   return revoked;
 }
 

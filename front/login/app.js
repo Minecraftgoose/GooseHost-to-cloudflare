@@ -49,7 +49,7 @@
                             }));
                         }
                     })
-                    .catch(function () {})
+                    .catch(function () { })
                     .finally(function () {
                         setTimeout(function() { location.href = '/dashboard'; }, 1500);
                     });
@@ -90,7 +90,7 @@
             return t;
         }
         function resetCaptcha(key) {
-            if (captchaSiteKey) { try { window.GHCaptcha.reset(key); } catch (e) {} }
+            if (captchaSiteKey) { try { window.GHCaptcha.reset(key); } catch (e) { console.warn('[login/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); } }
         }
 
 
@@ -231,5 +231,5 @@
                     var duration = Math.max(8, Math.round(textEl.scrollWidth / 40));
                     trackEl.style.setProperty('--ann-duration', duration + 's');
                 }
-            } catch (e) {}
+            } catch (e) { console.warn('[login/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         })();

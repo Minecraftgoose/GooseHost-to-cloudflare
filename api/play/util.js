@@ -48,7 +48,7 @@ async function ensureProfile(env, userId) {
     const meta = user?.user_metadata || user?.raw_user_meta_data || {};
     nickname = (typeof meta?.nickname === 'string' && meta.nickname.trim()) ||
                (user?.email ? String(user.email).split('@')[0] : '');
-  } catch { /* 取不到就用空昵称 */ }
+  } catch (e) { console.warn('[play] Auth 昵称读取失败，使用空昵称:', e?.message || e); }
 
   await supabase
     .from('gh_play_profile')

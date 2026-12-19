@@ -1,8 +1,8 @@
 // ===== JWT / 凭证工具 =====
 //
-// 性能：旧版每个需认证请求都串行 fetch /auth/v1/user 验会话，
-// 对「一次简单 select」的接口，这次跨网往返比业务查询本身还贵。
-// 现在把校验结果按 token 的 SHA-256 短时复用（默认 20s）：
+// 性能：会话校验按 token 的 SHA-256 短时复用，避免每个请求都串行
+// fetch /auth/v1/user —— 对一次简单 select 的接口，那次往返比业务查询本身还贵。
+// 复用约束（默认 20s）：
 //   · 仍是 Supabase 官方在线校验，用户被删除/封禁后最多 20s 生效，
 //     不改成纯本地验签 —— 那样旧 token 会一直活到 exp，安全语义会退化；
 //   · 缓存里只存 uid 与到期时间，不存 token 明文，key 是哈希；
@@ -10,16 +10,24 @@
 // 冷启动 / 跨实例只是多一次校验，不会像全量数据缓存那样造成不一致。
 
 import { resolveApiKey, isApiKeyFormat } from './apikey.js';
+import { bindRequestUser } from './request-context.js';
 
 const VERIFY_CACHE_DEFAULT_MS = 20_000;
 const VERIFY_CACHE_MAX = 4000;
-const verifyCache = new Map();   // sha256(token) -> { sub, until }
+const NEGATIVE_CACHE_MS = 5_000;      // 无效 token 的短 TTL 负缓存，防止洪水打 Auth
+const AUTH_FETCH_TIMEOUT_MS = 4_000;  // /auth/v1/user 单次校验上限，挂起不得超过此值
+const verifyCache = new Map();        // sha256(token) -> { sub, brief, until }；sub=null 为负缓存
 
 function verifyTtl(env) {
   const raw = env?.JWT_VERIFY_CACHE_TTL;
   if (raw === undefined || raw === null || raw === '') return VERIFY_CACHE_DEFAULT_MS;
   const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? Math.min(n, 300_000) : VERIFY_CACHE_DEFAULT_MS;
+}
+
+function authTimeoutMs(env) {
+  const n = Number(env?.AUTH_FETCH_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.max(n, 500), 30_000) : AUTH_FETCH_TIMEOUT_MS;
 }
 
 async function tokenHash(token) {
@@ -98,33 +106,54 @@ async function getUserId(request, env) {
     try {
       key = await tokenHash(token);
       const hit = verifyCache.get(key);
-      if (hit && Date.now() < hit.until) return hit.sub;
-    } catch { /* crypto 不可用时退化为不缓存 */ }
+      if (hit && Date.now() < hit.until) {
+        if (hit.brief) bindRequestUser(request, hit.brief);
+        return hit.sub;   // 命中负缓存时 sub 为 null，同样直接返回
+      }
+    } catch (e) { console.warn('[jwt] token 摘要不可用，本次不缓存:', e?.message || e); }
   }
+
+  /** 失败统一写短 TTL 负缓存：一批无效 token 不会每个都真发一次请求。 */
+  const deny = (reason) => {
+    if (key) {
+      verifyCache.set(key, { sub: null, until: Date.now() + NEGATIVE_CACHE_MS });
+      pruneVerifyCache(Date.now());
+    }
+    console.warn('[jwt] 凭证校验失败', reason);
+    return null;
+  };
 
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
       headers: {
         'apikey': env.SUPABASE_ANON_KEY || '',
         'Authorization': `Bearer ${token}`
-      }
+      },
+      signal: AbortSignal.timeout(authTimeoutMs(env)),
     });
     if (!res.ok) {
-      console.error('Auth verify failed:', res.status, await res.text().catch(()=>''));
-      if (key) verifyCache.delete(key);
-      return null;
+      return deny('HTTP ' + res.status);
     }
     const user = await res.json();
     const sub = user.id || null;
-    if (key && sub && ttl > 0) {
+    if (!sub) return deny('响应缺少 id');
+    const brief = {
+      id: sub,
+      email: user.email || '',
+      nickname: (() => {
+        const meta = user.user_metadata || user.raw_user_meta_data || {};
+        return typeof meta?.nickname === 'string' ? meta.nickname.trim() : '';
+      })(),
+    };
+    bindRequestUser(request, brief);
+    if (key && ttl > 0) {
       const now = Date.now();
-      verifyCache.set(key, { sub, until: now + ttl });
+      verifyCache.set(key, { sub, brief, until: now + ttl });
       pruneVerifyCache(now);
     }
     return sub;
   } catch (e) {
-    console.error('Auth verify error:', e.message);
-    return null;
+    return deny(e?.message || String(e));
   }
 }
 

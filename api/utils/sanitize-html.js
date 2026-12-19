@@ -73,6 +73,7 @@ export function sanitizeMdHtml(html) {
   const src = String(html ?? '');
   let out = '';
   let last = 0;
+  const stack = [];   // 已输出的开标签：保证闭合标签不会提前闭合页面容器
   const tagRe = /<!--[\s\S]*?-->|<![^>]*>|<\?[^>]*\?>|<\/?([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g;
 
   let m;
@@ -95,7 +96,14 @@ export function sanitizeMdHtml(html) {
     }
 
     if (closing) {
-      if (!VOID_TAGS.has(rawName)) out += `</${rawName}>`;
+      // 只闭合栈里确实打开过的标签；不匹配的闭合标签直接丢弃，
+      // 顺带按栈顺序补上被跨过的中间标签，保证输出结构完整。
+      const idx = stack.lastIndexOf(rawName);
+      if (idx === -1 || VOID_TAGS.has(rawName)) continue;
+      for (let i = stack.length - 1; i > idx; i--) {
+        out += `</${stack.pop()}>`;
+      }
+      out += `</${stack.pop()}>`;
       continue;
     }
 
@@ -106,6 +114,10 @@ export function sanitizeMdHtml(html) {
     for (const [name, value] of parseAttrs(inner)) {
       if (!ALLOWED_ATTRS.has(name)) continue;
       if (name.startsWith('on') || name === 'srcdoc' || name === 'style') continue;
+      // id / class 严格字符白名单：挡掉引号逃逸、控制字符与超长注入，
+      // 同时避免用户内容伪造页面模板/内联脚本使用的标识符。
+      if (name === 'id' && !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value)) continue;
+      if (name === 'class' && !/^[A-Za-z0-9_ -]{0,128}$/.test(value)) continue;
       if (URL_ATTRS.has(name)) {
         const safe = safeUrl(value);
         if (safe === null) continue; // 危险协议直接丢属性，而不是替换成 #
@@ -120,7 +132,10 @@ export function sanitizeMdHtml(html) {
     }
     const suffix = (selfClose || VOID_TAGS.has(rawName)) ? ' /' : '';
     out += `<${rawName}${attrs.length ? ' ' + attrs.join(' ') : ''}${suffix}>`;
+    if (!selfClose && !VOID_TAGS.has(rawName)) stack.push(rawName);
   }
   out += src.slice(last);
+  // 补齐未闭合标签，避免 md 内容把页面模板结构撕开
+  for (let i = stack.length - 1; i >= 0; i--) out += `</${stack[i]}>`;
   return out;
 }

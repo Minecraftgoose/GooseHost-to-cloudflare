@@ -1,4 +1,4 @@
-// ===== 管理员 - 历史孤儿文件清理 =====
+// ===== 管理员 - 孤儿文件清理 =====
 //
 // POST /api/admin/cleanup-orphans
 //   { "dryRun": true }                        默认：只预览，不删任何东西
@@ -44,7 +44,7 @@ export async function handleAdminCleanupOrphans(request, env, corsHeaders) {
       }
     }
 
-    // 第一遍：只扫描、不删除。三个桶并发列目录（旧版串行，桶内递归又串行，很慢）。
+    // 第一遍：只扫描、不删除。三个桶并发列目录，桶内由数据库 RPC 分页完成。
     // Promise.all 保证任一桶失败即整体中止，不会出现「扫了一半就开始删」。
     const doomedByBucket = {};
     const scanned = {};

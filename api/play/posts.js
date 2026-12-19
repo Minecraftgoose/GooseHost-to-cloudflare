@@ -70,7 +70,9 @@ export async function handlePlayPostDetail(request, env, corsHeaders, postId) {
     if (!post) return jsonResp({ error: '帖子不存在' }, 404, corsHeaders);
 
     // 浏览量 +1（失败不影响主流程）
-    try { await supabase.rpc('gh_play_inc_view', { p_post_id: postId }); } catch { /* ignore */ }
+    try { await supabase.rpc('gh_play_inc_view', { p_post_id: postId }); } catch (e) {
+    console.warn('[play] 浏览量计数失败（不影响正文）:', e?.message || e);
+  }
 
     const [decorated] = await decoratePosts(env, [post], viewerId);
     return jsonResp({ post: decorated }, 200, corsHeaders);

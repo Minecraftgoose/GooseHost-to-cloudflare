@@ -41,7 +41,7 @@ export function utf8Bytes(text) {
   return new TextEncoder().encode(String(text ?? '')).byteLength;
 }
 
-/** 兼容旧格式：站点名可能带 md/ 前缀，统一在此剥离 */
+/** 兼容历史数据：站点名可能带 md/ 前缀，统一在此剥离 */
 export function normalizeSlug(slug) {
   return String(slug ?? '').trim().replace(/^md\//, '');
 }

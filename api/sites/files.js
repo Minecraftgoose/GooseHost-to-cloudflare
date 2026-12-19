@@ -1,15 +1,13 @@
 // ===== 获取站点文件列表 =====
 //
-// 旧版在文件内自带一份 walk() 递归调用 Storage List API，且 `!res.ok` 时静默
-// return 空列表 —— 既是「目录越多请求越多」的子请求炸弹，也会把「查不到」
-// 伪装成「没有文件」。现在统一走 storage-cleanup.js 的数据库 RPC，
-// 一次查询拿全，失败直接冒泡成 500。
+// 文件列表统一走 storage-cleanup.js 的数据库 RPC：一次查询拿全，
+// 失败直接冒泡成 500，不把「查不到」伪装成「没有文件」。
 
 
-import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
-import { QUOTA_COLUMNS, quotaFor, normalizeSlug } from '../utils/site-quota.js';
+import { quotaFor, normalizeSlug } from '../utils/site-quota.js';
+import { loadOwnedSite } from '../utils/site-auth.js';
 import { getRequestUid } from '../utils/request-context.js';
 
 export async function handleSiteFiles(request, env, corsHeaders, slug) {
@@ -19,19 +17,9 @@ export async function handleSiteFiles(request, env, corsHeaders, slug) {
   const actualSlug = normalizeSlug(slug);
 
   try {
-    const supabase = makeSupabase(env);
-    const { data: site, error: siteError } = await supabase
-      .from('gh_site')
-      .select(QUOTA_COLUMNS)
-      .eq('name', actualSlug)
-      .maybeSingle();
-
-    if (siteError || !site) {
-      return jsonResp({ error: 'Site not found' }, 404, corsHeaders);
-    }
-    if (site.owner_id !== userId) {
-      return jsonResp({ error: 'Forbidden' }, 403, corsHeaders);
-    }
+    const owned = await loadOwnedSite(env, corsHeaders, actualSlug, userId);
+    if (owned.err) return owned.err;
+    const { site } = owned;
 
     let files = [];
     if (site.type === 'project') {

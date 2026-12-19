@@ -1,6 +1,6 @@
 // ===== 管理员 - 概览统计 =====
 //
-// v2：public.admin_overview_stats() 一次 SQL 出全部数字 + 最近站点/用户，
+// public.admin_overview_stats() 一次 SQL 出全部数字 + 最近站点/用户，
 // 不再「拉全量用户 + 拉全量站点 → 三轮遍历 → 排序取前 6」。
 
 import { jsonResp } from '../utils/response.js';

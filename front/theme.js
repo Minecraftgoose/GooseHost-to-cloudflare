@@ -18,12 +18,12 @@
     try {
       var v = localStorage.getItem(STORAGE_KEY);
       if (MODES.indexOf(v) !== -1) return v;
-    } catch (e) {}
+    } catch (e) { console.warn('[theme.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
     return 'system';
   }
 
   function saveMode(m) {
-    try { localStorage.setItem(STORAGE_KEY, m); } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEY, m); } catch (e) { console.warn('[theme.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
   }
 
   function systemIsDark() {

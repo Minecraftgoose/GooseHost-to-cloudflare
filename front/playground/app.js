@@ -117,7 +117,7 @@
             const res = await fetch(API_URL + '/api/frames');
             const d = await res.json();
             (d.frames || []).forEach(f => { FRAME_CATALOG[f.id] = f; });
-        } catch (_) { }
+        } catch (_) {  console.warn('[playground/app.js] 忽略非关键异常', typeof _ !== 'undefined' ? (_ && _.message) || _ : ''); }
     }
 
     // 首字母兜底文案存在 data-fb 上，加载失败时由委托 handler 用 textContent 替换，

@@ -20,7 +20,7 @@ export async function handleDelete(request, env, corsHeaders) {
 
   const slug = (body?.slug || '').trim();
 
-  // 兼容旧格式：slug 带 md/ 前缀时剥掉
+  // 兼容历史数据：slug 可能带 md/ 前缀，统一剥离
   const actualSlug = normalizeSlug(slug);
 
   if (!isValidSlug(actualSlug)) {

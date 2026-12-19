@@ -1,9 +1,9 @@
 // ===== 当前用户信息=====
 
 import { jsonResp } from '../utils/response.js';
-import { resolveApiKey, isApiKeyFormat } from '../utils/apikey.js';
 import { makeSupabase } from '../utils/supabase.js';
-import { adminRoleFor } from '../utils/jwt.js';
+import { adminRoleFor, isApiKeyRequest } from '../utils/jwt.js';
+import { getRequestUid, getRequestUser } from '../utils/request-context.js';
 import { ensureProfile, publicProfile } from '../play/util.js';
 import { readBody } from '../utils/guard.js';
 
@@ -12,12 +12,6 @@ function extractNickname(user) {
   const meta = user.user_metadata || user.raw_user_meta_data || {};
   const nick = meta && meta.nickname;
   return (typeof nick === 'string') ? nick.trim() : '';
-}
-
-function bearerToken(request) {
-  const auth = request.headers.get('Authorization') || '';
-  if (!auth.startsWith('Bearer ')) return null;
-  return auth.substring(7).trim();
 }
 
 function cleanText(v, max) {
@@ -80,7 +74,7 @@ export async function updateProfile(env, userId, patch) {
         display_name: patch.nickname,
         full_name: patch.nickname
       } });
-    } catch { /* 元数据同步失败不回滚资料 */ }
+    } catch (e) { console.warn('[me] Auth 元数据同步失败，资料已更新:', e?.message || e); }
   }
   return publicProfile(data);
 }
@@ -108,36 +102,26 @@ export function parseProfilePatch(body) {
 
 // GET /api/me - 返回当前用户基本信息与资料
 export async function handleGetMe(request, env, corsHeaders) {
-  const token = bearerToken(request);
-  if (!token) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
+  // 凭证只由闸门链解析一次：这里读上下文，不再自写 bearerToken / resolveApiKey / fetch。
+  const uid = getRequestUid(request);
+  if (!uid) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
   let base;
-  if (isApiKeyFormat(token)) {
-    const rec = await resolveApiKey(token, env);
-    if (!rec) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
-    const info = await meByApiKey(rec.userId, env);
+  if (isApiKeyRequest(request)) {
+    // API Key 无法走 /auth/v1/user，用 service role 按 UID 反查一次
+    const info = await meByApiKey(uid, env);
     if (!info) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
     base = info;
   } else {
-    try {
-      const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-        headers: {
-          'apikey': env.SUPABASE_ANON_KEY || '',
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      if (!res.ok) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
-      const user = await res.json();
-      base = {
-        id: user.id,
-        email: user.email,
-        nickname: extractNickname(user),
-        authType: 'session',
-        adminRole: adminRoleFor(user.id, env)
-      };
-    } catch {
-      return jsonResp({ error: '服务器错误' }, 500, corsHeaders);
-    }
+    const brief = getRequestUser(request);
+    if (!brief) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
+    base = {
+      id: brief.id,
+      email: brief.email,
+      nickname: brief.nickname,
+      authType: 'session',
+      adminRole: adminRoleFor(brief.id, env)
+    };
   }
 
   try {
@@ -157,14 +141,9 @@ export async function handleGetMe(request, env, corsHeaders) {
 
 // PUT /api/me - 更新昵称 / 头像 URL / 简介
 export async function handleUpdateMe(request, env, corsHeaders) {
-  const token = bearerToken(request);
-  if (!token) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
-
-  // 改资料属于账号设置，只允许登录会话操作
-  if (isApiKeyFormat(token)) {
-    return jsonResp({ error: '修改账号信息需使用登录会话' }, 403, corsHeaders);
-  }
-
+  // 改资料属于账号设置：session:true 由闸门链保证登录会话，API Key 已被作用域闸门挡掉。
+  const uid = getRequestUid(request);
+  if (!uid) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
   const __b = await readBody(request, corsHeaders);
   if (__b.err) return __b.err;
@@ -174,16 +153,7 @@ export async function handleUpdateMe(request, env, corsHeaders) {
   if (parsed.error) return jsonResp({ error: parsed.error }, 400, corsHeaders);
 
   try {
-    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-      headers: {
-        'apikey': env.SUPABASE_ANON_KEY || '',
-        'Authorization': `Bearer ${token}`
-      }
-    });
-    if (!res.ok) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
-    const authUser = await res.json();
-
-    const profile = await updateProfile(env, authUser.id, parsed.patch);
+    const profile = await updateProfile(env, uid, parsed.patch);
     return jsonResp({
       success: true,
       nickname: profile.nickname,

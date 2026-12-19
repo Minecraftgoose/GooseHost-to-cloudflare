@@ -1,6 +1,6 @@
 // ===== 代理登录 =====
 
-import { jsonResp } from '../utils/response.js';
+import { jsonResp, makeResponse } from '../utils/response.js';
 import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
 import { readBody } from '../utils/guard.js';
 
@@ -24,12 +24,7 @@ export async function handleLogin(request, env, corsHeaders) {
     });
     const data = await res.json();
     
-    return new Response(JSON.stringify(data), {
-      status: res.status,
-      headers: {
-        'Content-Type': 'application/json',
-        ...corsHeaders
-      }
-    });
+    // 含 access_token / refresh_token，必须 no-store + nosniff
+    return makeResponse(JSON.stringify(data), { status: res.status, corsHeaders });
   }
 }
