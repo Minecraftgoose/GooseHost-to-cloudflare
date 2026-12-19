@@ -13,6 +13,7 @@ import { listAllFileItems } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { publicUser, siteView, getUserBriefs } from '../utils/admin-data.js';
 import { readBody } from '../utils/guard.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 // 宽松校验：支持中文、字母、数字、_ - . ~ /，长度 1~128
 function isValidSlugWithSlash(slug) {
@@ -24,12 +25,12 @@ function decodeSlug(slugEncoded) {
 }
 
 async function readText(env, path) {
-  const res = await fetch(storageUrl(env, path), {
+  const res = await fetchWithTimeout(storageUrl(env, path), {
     headers: {
       Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
       apikey: env.SUPABASE_SERVICE_ROLE_KEY,
     },
-  });
+  }, env);
   if (!res.ok) return '';
   return await res.text();
 }
@@ -139,7 +140,7 @@ export async function handleAdminSiteUpdate(request, env, corsHeaders, slugEncod
 
     const bucket = isMd ? 'md' : 'sites';
     const fileName = isMd ? 'index.md' : 'index.html';
-    const res = await fetch(storageUrl(env, `${bucket}/${row.owner_id}/${row.name}/${fileName}`), {
+    const res = await fetchWithTimeout(storageUrl(env, `${bucket}/${row.owner_id}/${row.name}/${fileName}`), {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
@@ -148,7 +149,7 @@ export async function handleAdminSiteUpdate(request, env, corsHeaders, slugEncod
         'x-upsert': 'true',
       },
       body: content,
-    });
+    }, env);
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
       throw new Error(`文件上传失败: HTTP ${res.status} ${detail.slice(0, 160)}`);

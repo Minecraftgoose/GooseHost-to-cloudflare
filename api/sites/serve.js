@@ -7,6 +7,7 @@ import { sanitizeMdHtml } from '../utils/sanitize-html.js';
 import { makeResponse } from '../utils/response.js';
 import { callRpc } from '../utils/rpc.js';
 import { normalizeSlug } from '../utils/site-quota.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 /** Markdown 渲染页额外收紧：禁止外连、对象、表单、frame 与 base 劫持。
  *  页面自带一个内联脚本（代码复制按钮），故 script-src 保留 unsafe-inline，
@@ -160,9 +161,9 @@ export async function handleServeSite(request, env, _corsHeaders, slug) {
     ? `md/${site.owner_id}/${actualSlug}/index.md`
     : `sites/${site.owner_id}/${actualSlug}/index.html`;
 
-  const storageRes = await fetch(storageUrl(env, storagePath), {
+  const storageRes = await fetchWithTimeout(storageUrl(env, storagePath), {
     headers: { Authorization: `Bearer ${env.SUPABASE_ANON_KEY}` },
-  });
+  }, env);
 
   if (!storageRes.ok) {
     return makeResponse(render404Page('内容未找到'), { status: 404, contentType: 'text/html; charset=utf-8' });

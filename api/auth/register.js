@@ -9,6 +9,7 @@ import {
 import { recordSignupIp } from '../utils/signup-ip.js';
 import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
 import { readBody } from '../utils/guard.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 export async function handleRegister(request, env, corsHeaders) {
   // Check per-IP registration limit (5 per hour)
@@ -54,14 +55,14 @@ export async function handleRegister(request, env, corsHeaders) {
   }
 
   // Register via Supabase Auth REST API
-  const authRes = await fetch(`${env.SUPABASE_URL}/auth/v1/signup`, {
+  const authRes = await fetchWithTimeout(`${env.SUPABASE_URL}/auth/v1/signup`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       apikey: env.SUPABASE_ANON_KEY,
     },
     body: JSON.stringify({ email, password, data: { nickname, display_name: nickname, full_name: nickname }, redirect_to: 'https://host.goose.gs.cn/login.html', ...captchaMeta(body) }),
-  });
+  }, env);
   const authData = await authRes.json();
 
   // Confirm email 关闭时，重复邮箱直接是 422 user_already_exists。

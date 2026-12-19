@@ -5,6 +5,7 @@ import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { removeSitesFiles } from '../utils/storage-cleanup.js';
 import { getRequestUid } from '../utils/request-context.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 // 无 Worker 端缓存：删完库里立刻可读，不需要任何失效动作。
 
 export async function handleDeleteAccount(request, env, corsHeaders) {
@@ -47,14 +48,14 @@ export async function handleDeleteAccount(request, env, corsHeaders) {
     }
 
     // 4) 删 auth 用户
-    const delRes = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${userId}`, {
+    const delRes = await fetchWithTimeout(`${env.SUPABASE_URL}/auth/v1/admin/users/${userId}`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
         'apikey': env.SUPABASE_SERVICE_ROLE_KEY,
         'Content-Type': 'application/json',
       },
-    });
+    }, env);
     if (!delRes.ok) {
       const errData = await delRes.json().catch(() => ({}));
       throw new Error(errData.msg || '删除用户失败');

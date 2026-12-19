@@ -43,9 +43,10 @@ const SIGNALS = [
   },
   {
     // 外传目标是「硬编码的绝对外部 URL」。相对路径（/api/stat、/pixel.gif）
-    // 属于站内埋点 / 备份导出，不算外传；本平台域与本地地址同样排除。
+    // 属于站内埋点 / 备份导出，不算外传；本平台两个主域与本地地址同样排除。
+    // 旧主域仍承载 status / dev.macos 旁站，属于自有域，不能当外传目标。
     id: 'EXTERNAL_URL',
-    re: /['"`]https?:\/\/(?![^'"`\s]*(?:goose\.cc\.cd|localhost|127\.0\.0\.1))[^'"`\s]{4,}['"`]/i
+    re: /['"`]https?:\/\/(?![^'"`\s]*(?:goose\.gs\.cn|goose\.cc\.cd|localhost|127\.0\.0\.1))[^'"`\s]{4,}['"`]/i
   }
 ];
 
@@ -74,7 +75,7 @@ function signalsOf(text) {
 
 /**
  * 基础层。返回 { blocked, code, signals }。
- * 纯同步函数；外层仍包 try/catch，真抛错时按「放行」处理。
+ * 纯同步函数；外层仍包 try/catch，检测异常时按 fail-closed 拒绝发布。
  */
 export function basicScan(files) {
   const perFile = [];

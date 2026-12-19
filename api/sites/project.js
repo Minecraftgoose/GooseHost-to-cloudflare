@@ -15,6 +15,7 @@ import { guardSiteContent, guardResponse, textFilesFromProject } from '../utils/
 import { callRpc } from '../utils/rpc.js';
 import { inspectZip } from '../utils/zip.js';
 import { ALLOWED_EXTS, isSafePath, extOf } from '../utils/project-common.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 function b64ToBytes(b64) {
   const bin = atob(b64);
@@ -163,7 +164,7 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     const uploaded = [];
     for (const [path, data] of toUpload) {
       const storagePath = `projects/${userId}/${slugInput}/${path}`;
-      const res = await fetch(storageUrl(env, storagePath), {
+      const res = await fetchWithTimeout(storageUrl(env, storagePath), {
         method: 'PUT',
         headers: {
           Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
@@ -171,7 +172,7 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
           'x-upsert': 'true'
         },
         body: data,
-      });
+      }, env);
       if (!res.ok) {
         if (!overwrite) {
           const written = uploaded.map(u => `projects/${userId}/${slugInput}/${u}`);
@@ -246,7 +247,7 @@ export async function handleServeProject(request, env, corsHeaders, slug, subPat
 
   for (const cand of candidates) {
     const storagePath = `projects/${site.owner_id}/${slug}/${cand}`;
-    const res = await fetch(storageUrl(env, storagePath), { headers: anonHeaders });
+    const res = await fetchWithTimeout(storageUrl(env, storagePath), { headers: anonHeaders }, env);
     if (!res.ok) continue;
 
     // 命中目录首页且地址没有尾斜杠时先规范化，相对资源按目录解析

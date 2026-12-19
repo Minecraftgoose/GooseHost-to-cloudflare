@@ -2,6 +2,7 @@
 
 import { jsonResp } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 export async function handleResetPassword(request, env, corsHeaders) {
 
@@ -20,7 +21,7 @@ export async function handleResetPassword(request, env, corsHeaders) {
   }
 
   try {
-    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    const res = await fetchWithTimeout(`${env.SUPABASE_URL}/auth/v1/user`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -28,7 +29,7 @@ export async function handleResetPassword(request, env, corsHeaders) {
         'apikey': env.SUPABASE_ANON_KEY,
       },
       body: JSON.stringify({ password }),
-    });
+    }, env);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       return jsonResp({

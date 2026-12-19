@@ -9,6 +9,7 @@ import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { readBody } from '../utils/guard.js';
 import { MIME, isSafePath, checkExt, extOf } from '../utils/project-common.js';
 import { getRequestUid } from '../utils/request-context.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 async function authSite(env, request, slug, corsHeaders) {
   const userId = getRequestUid(request);
@@ -35,9 +36,9 @@ export async function handleGetProjectFile(request, env, corsHeaders, slug, relP
   if (!rel || !isSafePath(rel)) return jsonResp({ error: '路径无效' }, 400, corsHeaders);
 
   const storagePath = `projects/${auth.site.owner_id}/${slug}/${rel}`;
-  const res = await fetch(storageUrl(env, storagePath), {
+  const res = await fetchWithTimeout(storageUrl(env, storagePath), {
     headers: { Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-  });
+  }, env);
   if (!res.ok) return jsonResp({ error: '文件不存在' }, 404, corsHeaders);
   const content = await res.text();
   return jsonResp({ name: rel, content, size: content.length }, 200, corsHeaders);
@@ -77,7 +78,7 @@ export async function handlePutProjectFile(request, env, corsHeaders, slug, relP
   }
 
   const storagePath = `projects/${auth.site.owner_id}/${slug}/${rel}`;
-  const res = await fetch(storageUrl(env, storagePath), {
+  const res = await fetchWithTimeout(storageUrl(env, storagePath), {
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
@@ -85,7 +86,7 @@ export async function handlePutProjectFile(request, env, corsHeaders, slug, relP
       'x-upsert': 'true',
     },
     body: content,
-  });
+  }, env);
   if (!res.ok) return jsonResp({ error: '写入失败，请稍后重试' }, 500, corsHeaders);
   return jsonResp({ success: true, name: rel }, 200, corsHeaders);
 }
@@ -98,10 +99,10 @@ export async function handleDeleteProjectFile(request, env, corsHeaders, slug, r
   if (!rel || !isSafePath(rel)) return jsonResp({ error: '路径无效' }, 400, corsHeaders);
 
   const storagePath = `projects/${auth.site.owner_id}/${slug}/${rel}`;
-  const res = await fetch(storageUrl(env, storagePath), {
+  const res = await fetchWithTimeout(storageUrl(env, storagePath), {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-  });
+  }, env);
   if (!res.ok && res.status !== 404) return jsonResp({ error: '删除失败' }, 500, corsHeaders);
   return jsonResp({ success: true, name: rel }, 200, corsHeaders);
 }

@@ -51,10 +51,13 @@ jobs:
           AI_API_KEYS: ${{ secrets.AI_API_KEYS }}
           AGNES_API_KEYS: ${{ secrets.AGNES_API_KEYS }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          printf '%s' "${{ secrets.SUPABASE_URL }}" | npx wrangler secret put SUPABASE_URL
-          printf '%s' "${{ secrets.SUPABASE_ANON_KEY }}" | npx wrangler secret put SUPABASE_ANON_KEY
-          printf '%s' "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+          printf '%s' "$SUPABASE_URL" | npx wrangler secret put SUPABASE_URL
+          printf '%s' "$SUPABASE_ANON_KEY" | npx wrangler secret put SUPABASE_ANON_KEY
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 
           if [ -n "$AI_API_KEYS" ]; then
             echo "Pushing AI_API_KEYS..."
@@ -100,6 +103,7 @@ jobs:
   # ============================================================
   frontend:
     name: Deploy Frontend (Pages)
+    needs: worker
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -111,16 +115,29 @@ jobs:
           node-version: "22"
 
       - name: Install Wrangler
-        run: npm install --no-save wrangler@^4
+        run: npm install --no-save wrangler@4.156.0
 
       - name: Ensure Pages project exists
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          # 幂等：项目已存在时 create 会报错，忽略即可
+          # 幂等：只有「项目已存在」可以放行，其余失败必须中止，
+          # 否则认证/网络错误会被伪装成「已存在」，把失败推迟到下一步。
+          set +e
           npx wrangler pages project create gh-site-frontend --production-branch main \
-            || echo "Pages 项目已存在（或重复创建被拒绝），继续部署"
+            > /tmp/pages-create.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/pages-create.log
+          if [ "$rc" -eq 0 ]; then
+            echo "Pages 项目创建成功"
+          elif grep -qiE 'already exists|already been created|duplicate' /tmp/pages-create.log; then
+            echo "Pages 项目已存在，继续部署"
+          else
+            echo "::error::Pages 项目创建失败（非「已存在」错误，退出码 $rc）"
+            exit "$rc"
+          fi
 
       - name: Deploy to Cloudflare Pages
         id: pages_deploy
@@ -132,6 +149,12 @@ jobs:
             --project-name=gh-site-frontend \
             --branch=main \
             --commit-dirty=true
+
+      - name: Post-deploy health check
+        run: |
+          curl -fsS --max-time 15 https://page.goose.gs.cn/api/config > /dev/null
+          curl -fsS --max-time 15 https://host.goose.gs.cn/ > /dev/null
+          echo "Worker 与 Pages 健康检查通过"
 
       - name: Frontend deploy summary
         run: |

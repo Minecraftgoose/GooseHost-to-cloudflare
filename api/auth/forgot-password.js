@@ -3,6 +3,7 @@
 import { jsonResp } from '../utils/response.js';
 import { readBody, requireRateLimit } from '../utils/guard.js';
 import { captchaMeta, requireCaptcha } from '../utils/captcha.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 const RESET_PAGE = 'https://host.goose.gs.cn/reset-password.html';
 const NEUTRAL_MESSAGE = '如果该邮箱已注册，重置链接已发送，请查收邮件';
@@ -26,11 +27,11 @@ export async function handleForgotPassword(request, env, corsHeaders) {
 
   // 邮箱是否存在的判定交给 GoTrue：它自身防枚举，不存在也返回 200。
   try {
-    const rec = await fetch(`${env.SUPABASE_URL}/auth/v1/recover`, {
+    const rec = await fetchWithTimeout(`${env.SUPABASE_URL}/auth/v1/recover`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: env.SUPABASE_ANON_KEY },
       body: JSON.stringify({ email, redirect_to: RESET_PAGE, ...captchaMeta(body) }),
-    });
+    }, env);
     if (!rec.ok) {
       const d = await rec.json().catch(() => ({}));
       return jsonResp({

@@ -13,6 +13,7 @@ import { requireRateLimit } from '../utils/guard.js';
 import { handleCreateProject } from './project.js';
 import { readBody } from '../utils/guard.js';
 import { getRequestUid } from '../utils/request-context.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 export async function handleCreate(request, env, corsHeaders) {
   const userId = getRequestUid(request);
@@ -123,7 +124,7 @@ export async function handleCreate(request, env, corsHeaders) {
       ? `md/${userId}/${actualSlug}/index.md`
       : `sites/${userId}/${actualSlug}/index.html`;
 
-    const storageRes = await fetch(storageUrl(env, storagePath), {
+    const storageRes = await fetchWithTimeout(storageUrl(env, storagePath), {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
@@ -131,7 +132,7 @@ export async function handleCreate(request, env, corsHeaders) {
         'x-upsert': 'true'
       },
       body: storageContent,
-    });
+    }, env);
 
     if (!storageRes.ok) {
       if (createdNow && !purchaseDone) await supabase.from('gh_site').delete().eq('id', site.id);

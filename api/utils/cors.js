@@ -4,7 +4,7 @@
 // 需要任意来源接入时显式设 CORS_ALLOW_ALL = "on"，并用 CORS_EXTRA_ORIGINS
 // 登记本域子域之外的来源（如 *.pages.dev、localhost）。
 
-// 白名单模式下的严格列表：精确匹配才允许
+// 白名单模式下精确匹配的来源；另有同站子域通配（下方）与 CORS_EXTRA_ORIGINS
 const ALLOWED_ORIGINS = [
   'https://host.goose.gs.cn',
   'https://www.host.goose.gs.cn',

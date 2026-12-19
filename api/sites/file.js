@@ -5,6 +5,7 @@ import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { normalizeSlug } from '../utils/site-quota.js';
 import { getRequestUid } from '../utils/request-context.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 export async function handleGetFile(request, env, corsHeaders, slug) {
   const userId = getRequestUid(request);
@@ -39,9 +40,9 @@ export async function handleGetFile(request, env, corsHeaders, slug) {
       ? `md/${site.owner_id}/${actualSlug}/index.md`
       : `sites/${userId}/${actualSlug}/index.html`;
 
-    const storageRes = await fetch(storageUrl(env, storagePath), {
+    const storageRes = await fetchWithTimeout(storageUrl(env, storagePath), {
       headers: { Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-    });
+    }, env);
 
     if (!storageRes.ok) {
       return jsonResp(isMdSite ? { md: '' } : { html: '' }, 200, corsHeaders);

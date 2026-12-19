@@ -2,6 +2,7 @@
 
 import { jsonResp, makeResponse } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 export async function handleRefresh(request, env, corsHeaders) {
 
@@ -14,14 +15,14 @@ export async function handleRefresh(request, env, corsHeaders) {
   }
 
   try {
-    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    const res = await fetchWithTimeout(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
       headers: {
         'apikey': env.SUPABASE_ANON_KEY,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ refresh_token }),
-    });
+    }, env);
     const data = await res.json();
     // 含 access_token / refresh_token，必须 no-store + nosniff
     return makeResponse(JSON.stringify(data), { status: res.status, corsHeaders });

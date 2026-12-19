@@ -9,6 +9,7 @@ import { loadOwnedSite } from '../utils/site-auth.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { readBody } from '../utils/guard.js';
 import { getRequestUid } from '../utils/request-context.js';
+import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 export async function handleUpdate(request, env, corsHeaders) {
   const userId = getRequestUid(request);
@@ -64,7 +65,7 @@ export async function handleUpdate(request, env, corsHeaders) {
       ? `md/${site.owner_id}/${actualSlug}/index.md`
       : `sites/${userId}/${actualSlug}/index.html`;
 
-    const storageRes = await fetch(storageUrl(env, storagePath), {
+    const storageRes = await fetchWithTimeout(storageUrl(env, storagePath), {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
@@ -72,7 +73,7 @@ export async function handleUpdate(request, env, corsHeaders) {
         'x-upsert': 'true'
       },
       body: storageContent,
-    });
+    }, env);
 
     if (!storageRes.ok) {
       return jsonResp({ error: '文件上传失败' }, 500, corsHeaders);

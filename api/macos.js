@@ -3,6 +3,7 @@ import { jsonResp } from './utils/response.js';
 import { makeSupabase } from './utils/supabase.js';
 import { readBody } from './utils/guard.js';
 import { getRequestUid } from './utils/request-context.js';
+import { fetchWithTimeout } from './utils/fetch-with-timeout.js';
 
 const MACOS_API = 'https://dev.macos.goose.cc.cd';
 
@@ -59,7 +60,7 @@ export async function handleMacosSubmit(request, env, corsHeaders) {
     }
 
     const url = siteUrl(site);
-    const subRes = await fetch(MACOS_API + '/api/submit', {
+    const subRes = await fetchWithTimeout(MACOS_API + '/api/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -69,7 +70,7 @@ export async function handleMacosSubmit(request, env, corsHeaders) {
         icon_url,
         category,
       }),
-    });
+    }, env);
     const subData = await subRes.json();
     if (!subRes.ok || !subData.ok) {
       return jsonResp({ error: subData.error || '提交失败，请稍后再试' }, subRes.status || 500, corsHeaders);
@@ -110,7 +111,7 @@ export async function handleMacosStatus(request, env, corsHeaders) {
       return jsonResp({ submitted: false, status: null }, 200, corsHeaders);
     }
 
-    const stRes = await fetch(MACOS_API + '/api/status?id=' + encodeURIComponent(site.macos_submit_id));
+    const stRes = await fetchWithTimeout(MACOS_API + '/api/status?id=' + encodeURIComponent(site.macos_submit_id), {}, env);
     const stData = await stRes.json();
     return jsonResp({ submitted: true, id: site.macos_submit_id, status: stData.status || 'pending', remark: stData.remark || '', slug: stData.slug || null }, 200, corsHeaders);
   } catch (err) {
