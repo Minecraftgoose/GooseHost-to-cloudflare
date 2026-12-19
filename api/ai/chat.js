@@ -1,6 +1,7 @@
-import { getUserId } from '../utils/jwt.js';
+
 import { jsonResp } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 const DEFAULT_BASE = 'https://open.bigmodel.cn/api/paas/v4';
 const DEFAULT_MODELS = ['glm-4.7-flash', 'glm-4.6', 'glm-4-flash'];
 
@@ -246,7 +247,7 @@ function parseRetryAfter(resp) {
   return 0;
 }
 export async function handleAiChat(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
   // 限流由路由表统一声明 ai_chat 档位，避免按量计费上游被无限打。
   const errors = [];                       // 函数级作用域：tryModelOnce 闭包与汇总返回都会 push

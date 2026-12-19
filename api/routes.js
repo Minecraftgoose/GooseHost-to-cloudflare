@@ -2,8 +2,8 @@
 // 一条记录同时决定：匹配、handler、限流档位、管理员角色、API Key 作用域、熔断豁免。
 
 import { jsonResp } from './utils/response.js';
-import { getAdminRole, getUserId } from './utils/jwt.js';
-import { bindRequestUid } from './utils/request-context.js';
+import { adminRoleFor } from './utils/jwt.js';
+import { getRequestUid } from './utils/request-context.js';
 
 import { handleRegister } from './auth/register.js';
 import { handleLogin } from './auth/login.js';
@@ -61,10 +61,12 @@ import {
 } from './frames.js';
 import { handleMacosSubmit, handleMacosStatus } from './macos.js';
 
-/** 路由字段：m=method, p=路径模板, h=handler, a=参数提取, rate=限流档位, role=管理员角色, key=允许 API Key */
+/** 路由字段：m=method, p=路径模板, h=handler, a=参数提取, rate=限流档位,
+ *  role=管理员角色, key=允许 API Key, session=需要会话身份（true 必须 / 'optional' 可选）, authMsg=401 文案 */
 function R(m, p, h, o = {}) {
   const segs = p.split('/').filter(Boolean);
-  return { m, p, h, segs, a: o.a || (() => []), rate: o.rate || null, role: o.role || null, key: !!o.key };
+  return { m, p, h, segs, a: o.a || (() => []), rate: o.rate || null, role: o.role || null, key: !!o.key,
+    session: o.session || null, authMsg: o.authMsg || null };
 }
 
 export const ROUTES = [
@@ -93,78 +95,78 @@ export const ROUTES = [
   R('GET', '/api/frames/mine', handleFramesMine),
   R('POST', '/api/frames/purchase', handleFramePurchase, { rate: 'coin_purchase' }),
   R('POST', '/api/frames/equip', handleFrameEquip, { rate: 'me_update' }),
-  R('GET', '/api/tokens', handleListTokens),
-  R('POST', '/api/tokens', handleCreateToken, { rate: 'token_manage' }),
-  R('DELETE', '/api/tokens/:id', handleRevokeToken, { rate: 'token_manage', a: p => [p[2]] }),
-  R('POST', '/api/macos/submit', handleMacosSubmit, { rate: 'normal' }),
-  R('GET', '/api/macos/status', handleMacosStatus, { key: true }),
-  R('POST', '/api/delete-account', handleDeleteAccount, { rate: 'delete_acct' }),
+  R('GET', '/api/tokens', handleListTokens, { session: true }),
+  R('POST', '/api/tokens', handleCreateToken, { session: true, rate: 'token_manage' }),
+  R('DELETE', '/api/tokens/:id', handleRevokeToken, { session: true, rate: 'token_manage', a: p => [p[2]] }),
+  R('POST', '/api/macos/submit', handleMacosSubmit, { session: true, rate: 'normal' }),
+  R('GET', '/api/macos/status', handleMacosStatus, { session: true, key: true }),
+  R('POST', '/api/delete-account', handleDeleteAccount, { session: true, rate: 'delete_acct' }),
 
   // ---- AI ----
-  R('POST', '/api/ai/chat', handleAiChat, { rate: 'ai_chat' }),
-  R('POST', '/api/ai/search', handleAiSearch, { rate: 'ai_search' }),
-  R('POST', '/api/ai/image', handleAiImage, { rate: 'ai_image' }),
+  R('POST', '/api/ai/chat', handleAiChat, { session: true, rate: 'ai_chat' }),
+  R('POST', '/api/ai/search', handleAiSearch, { session: true, rate: 'ai_search' }),
+  R('POST', '/api/ai/image', handleAiImage, { session: true, rate: 'ai_image' }),
 
   // ---- 站点管理（CLI 核心用途，允许 API Key）----
-  R('POST', '/api/create', handleCreate, { rate: 'create', key: true }),
-  R('POST', '/api/update', handleUpdate, { key: true, rate: 'update' }),
-  R('POST', '/api/delete', handleDelete, { key: true, rate: 'normal' }),
-  R('GET', '/api/my-sites', handleMySites, { key: true, rate: 'normal' }),
-  R('GET', '/api/file/:slug', handleGetFile, { key: true, rate: 'rapid', a: p => [p[2]] }),
-  R('GET', '/api/file/:prefix/:slug', handleGetFile, { key: true, rate: 'rapid', a: p => [p[3]] }),
-  R('GET', '/api/site-files/:slug', handleSiteFiles, { key: true, a: p => [p[2]] }),
-  R('GET', '/api/proj-file/:slug/:path*', handleGetProjectFile, { key: true, a: p => [p[2], p.slice(3).join('/')] }),
-  R('PUT', '/api/proj-file/:slug/:path*', handlePutProjectFile, { rate: 'proj_write', key: true, a: p => [p[2], p.slice(3).join('/')] }),
-  R('DELETE', '/api/proj-file/:slug/:path*', handleDeleteProjectFile, { rate: 'proj_write', key: true, a: p => [p[2], p.slice(3).join('/')] }),
+  R('POST', '/api/create', handleCreate, { session: true, rate: 'create', key: true }),
+  R('POST', '/api/update', handleUpdate, { session: true, key: true, rate: 'update' }),
+  R('POST', '/api/delete', handleDelete, { session: true, key: true, rate: 'normal' }),
+  R('GET', '/api/my-sites', handleMySites, { session: true, key: true, rate: 'normal' }),
+  R('GET', '/api/file/:slug', handleGetFile, { session: true, key: true, rate: 'rapid', a: p => [p[2]] }),
+  R('GET', '/api/file/:prefix/:slug', handleGetFile, { session: true, key: true, rate: 'rapid', a: p => [p[3]] }),
+  R('GET', '/api/site-files/:slug', handleSiteFiles, { session: true, key: true, a: p => [p[2]] }),
+  R('GET', '/api/proj-file/:slug/:path*', handleGetProjectFile, { session: true, key: true, a: p => [p[2], p.slice(3).join('/')] }),
+  R('PUT', '/api/proj-file/:slug/:path*', handlePutProjectFile, { session: true, rate: 'proj_write', key: true, a: p => [p[2], p.slice(3).join('/')] }),
+  R('DELETE', '/api/proj-file/:slug/:path*', handleDeleteProjectFile, { session: true, rate: 'proj_write', key: true, a: p => [p[2], p.slice(3).join('/')] }),
 
   // ---- 管理员 ----
-  R('GET', '/api/admin/coins', handleAdminCoins, { role: 'admin', rate: 'admin_read' }),
-  R('POST', '/api/admin/coins/adjust', handleAdminCoinAdjust, { rate: 'admin_write', role: 'write' }),
-  R('POST', '/api/admin/coins/config', handleAdminCoinConfig, { rate: 'admin_write', role: 'write' }),
-  R('GET', '/api/admin/frames', handleAdminFrames, { role: 'admin', rate: 'admin_read' }),
-  R('GET', '/api/admin/frames/owners', handleAdminFrameOwners, { role: 'admin', rate: 'admin_read' }),
-  R('POST', '/api/admin/frames', handleAdminFrameSave, { rate: 'admin_write', role: 'write' }),
-  R('POST', '/api/admin/frames/delete', handleAdminFrameDelete, { rate: 'admin_write', role: 'write' }),
-  R('GET', '/api/admin/stats', handleAdminStats, { role: 'admin', rate: 'admin_read' }),
-  R('GET', '/api/admin/users', handleAdminUsers, { role: 'admin', rate: 'admin_read' }),
-  R('GET', '/api/admin/users/:uid', handleAdminUserDetail, { role: 'admin', rate: 'admin_read', a: p => [p[3]] }),
-  R('GET', '/api/admin/sites', handleAdminSites, { role: 'admin', rate: 'normal' }),
-  R('GET', '/api/admin/site/:slug', handleAdminSiteDetail, { role: 'admin', rate: 'admin_read', a: p => [p[3]] }),
-  R('POST', '/api/admin/site/:slug', handleAdminSiteUpdate, { rate: 'admin_write', role: 'write', a: p => [p[3]] }),
-  R('POST', '/api/admin/delete-site', handleAdminDeleteSite, { rate: 'admin_write', role: 'write' }),
-  R('POST', '/api/admin/delete-user', handleAdminDeleteUser, { rate: 'admin_write', role: 'write' }),
-  R('POST', '/api/admin/ban-user', handleAdminBanUser, { role: 'write', rate: 'admin_write' }),
-  R('POST', '/api/admin/batch-users', handleAdminBatchUsers, { role: 'write', rate: 'admin_write' }),
-  R('POST', '/api/admin/batch-sites', handleAdminBatchSites, { role: 'write', rate: 'admin_write' }),
-  R('POST', '/api/admin/cleanup-orphans', handleAdminCleanupOrphans, { rate: 'admin_write', role: 'write' }),
-  R('*', '/api/admin/block-rules', handleAdminBlockRules, { role: m => m === 'GET' ? 'admin' : 'write', rate: 'admin_write', a: () => [''] }),
-  R('*', '/api/admin/block-rules/:sub', handleAdminBlockRules, { role: m => m === 'GET' ? 'admin' : 'write', rate: 'admin_write', a: p => [p[3]] }),
-  R('DELETE', '/api/admin/user/:uid', handleAdminDeleteUser, { rate: 'admin_write', role: 'write', a: p => [p[3]] }),
-  R('GET', '/api/admin/announcement', handleAdminGetAnnouncement, { role: 'admin', rate: 'admin_read' }),
-  R('POST', '/api/admin/announcement', handleAdminAnnouncement, { rate: 'admin_write', role: 'write' }),
-  R('GET', '/api/admin/play/stats', handleAdminPlayStats, { role: 'admin', rate: 'normal' }),
-  R('GET', '/api/admin/play/posts', handleAdminPlayPosts, { role: 'admin', rate: 'normal' }),
-  R('GET', '/api/admin/play/comments', handleAdminPlayComments, { role: 'admin', rate: 'normal' }),
-  R('GET', '/api/admin/play/post/:id', handleAdminPlayPostDetail, { role: 'admin', rate: 'normal', a: p => [p[4]] }),
-  R('DELETE', '/api/admin/play/post/:id', handleAdminDeletePlayPost, { role: 'write', rate: 'admin_write', a: p => [p[4]] }),
-  R('DELETE', '/api/admin/play/comment/:id', handleAdminDeletePlayComment, { role: 'write', rate: 'admin_write', a: p => [p[4]] }),
+  R('GET', '/api/admin/coins', handleAdminCoins, { session: true, role: 'admin', rate: 'admin_read' }),
+  R('POST', '/api/admin/coins/adjust', handleAdminCoinAdjust, { session: true, rate: 'admin_write', role: 'write' }),
+  R('POST', '/api/admin/coins/config', handleAdminCoinConfig, { session: true, rate: 'admin_write', role: 'write' }),
+  R('GET', '/api/admin/frames', handleAdminFrames, { session: true, role: 'admin', rate: 'admin_read' }),
+  R('GET', '/api/admin/frames/owners', handleAdminFrameOwners, { session: true, role: 'admin', rate: 'admin_read' }),
+  R('POST', '/api/admin/frames', handleAdminFrameSave, { session: true, rate: 'admin_write', role: 'write' }),
+  R('POST', '/api/admin/frames/delete', handleAdminFrameDelete, { session: true, rate: 'admin_write', role: 'write' }),
+  R('GET', '/api/admin/stats', handleAdminStats, { session: true, role: 'admin', rate: 'admin_read' }),
+  R('GET', '/api/admin/users', handleAdminUsers, { session: true, role: 'admin', rate: 'admin_read' }),
+  R('GET', '/api/admin/users/:uid', handleAdminUserDetail, { session: true, role: 'admin', rate: 'admin_read', a: p => [p[3]] }),
+  R('GET', '/api/admin/sites', handleAdminSites, { session: true, role: 'admin', rate: 'normal' }),
+  R('GET', '/api/admin/site/:slug', handleAdminSiteDetail, { session: true, role: 'admin', rate: 'admin_read', a: p => [p[3]] }),
+  R('POST', '/api/admin/site/:slug', handleAdminSiteUpdate, { session: true, rate: 'admin_write', role: 'write', a: p => [p[3]] }),
+  R('POST', '/api/admin/delete-site', handleAdminDeleteSite, { session: true, rate: 'admin_write', role: 'write' }),
+  R('POST', '/api/admin/delete-user', handleAdminDeleteUser, { session: true, rate: 'admin_write', role: 'write' }),
+  R('POST', '/api/admin/ban-user', handleAdminBanUser, { session: true, role: 'write', rate: 'admin_write' }),
+  R('POST', '/api/admin/batch-users', handleAdminBatchUsers, { session: true, role: 'write', rate: 'admin_write' }),
+  R('POST', '/api/admin/batch-sites', handleAdminBatchSites, { session: true, role: 'write', rate: 'admin_write' }),
+  R('POST', '/api/admin/cleanup-orphans', handleAdminCleanupOrphans, { session: true, rate: 'admin_write', role: 'write' }),
+  R('*', '/api/admin/block-rules', handleAdminBlockRules, { session: true, role: m => m === 'GET' ? 'admin' : 'write', rate: 'admin_write', a: () => [''] }),
+  R('*', '/api/admin/block-rules/:sub', handleAdminBlockRules, { session: true, role: m => m === 'GET' ? 'admin' : 'write', rate: 'admin_write', a: p => [p[3]] }),
+  R('DELETE', '/api/admin/user/:uid', handleAdminDeleteUser, { session: true, rate: 'admin_write', role: 'write', a: p => [p[3]] }),
+  R('GET', '/api/admin/announcement', handleAdminGetAnnouncement, { session: true, role: 'admin', rate: 'admin_read' }),
+  R('POST', '/api/admin/announcement', handleAdminAnnouncement, { session: true, rate: 'admin_write', role: 'write' }),
+  R('GET', '/api/admin/play/stats', handleAdminPlayStats, { session: true, role: 'admin', rate: 'normal' }),
+  R('GET', '/api/admin/play/posts', handleAdminPlayPosts, { session: true, role: 'admin', rate: 'normal' }),
+  R('GET', '/api/admin/play/comments', handleAdminPlayComments, { session: true, role: 'admin', rate: 'normal' }),
+  R('GET', '/api/admin/play/post/:id', handleAdminPlayPostDetail, { session: true, role: 'admin', rate: 'normal', a: p => [p[4]] }),
+  R('DELETE', '/api/admin/play/post/:id', handleAdminDeletePlayPost, { session: true, role: 'write', rate: 'admin_write', a: p => [p[4]] }),
+  R('DELETE', '/api/admin/play/comment/:id', handleAdminDeletePlayComment, { session: true, role: 'write', rate: 'admin_write', a: p => [p[4]] }),
 
   // ---- 广场 ----
-  R('GET', '/api/play/posts', handlePlayListPosts, { key: true }),
-  R('POST', '/api/play/posts', handlePlayCreatePost, { rate: 'play_write' }),
-  R('GET', '/api/play/my-sites', handlePlayMySites, { key: true }),
-  R('GET', '/api/play/feed', handlePlayFeed, { key: true }),
-  R('POST', '/api/play/follow', handlePlayFollow, { rate: 'play_write' }),
-  R('DELETE', '/api/play/follow/:uid', handlePlayUnfollow, { rate: 'play_write', a: p => [p[3]] }),
-  R('DELETE', '/api/play/comments/:id', handlePlayDeleteComment, { rate: 'play_write', a: p => [p[3]] }),
+  R('GET', '/api/play/posts', handlePlayListPosts, { session: 'optional', key: true }),
+  R('POST', '/api/play/posts', handlePlayCreatePost, { session: true, authMsg: '请先登录', rate: 'play_write' }),
+  R('GET', '/api/play/my-sites', handlePlayMySites, { session: true, authMsg: '请先登录', key: true }),
+  R('GET', '/api/play/feed', handlePlayFeed, { session: true, authMsg: '请先登录', key: true }),
+  R('POST', '/api/play/follow', handlePlayFollow, { session: true, authMsg: '请先登录', rate: 'play_write' }),
+  R('DELETE', '/api/play/follow/:uid', handlePlayUnfollow, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
+  R('DELETE', '/api/play/comments/:id', handlePlayDeleteComment, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
   R('GET', '/api/play/posts/:id/comments', handlePlayListComments, { key: true, a: p => [p[3]] }),
-  R('POST', '/api/play/posts/:id/comments', handlePlayCreateComment, { rate: 'play_comment', a: p => [p[3]] }),
-  R('POST', '/api/play/posts/:id/like', handlePlayLike, { rate: 'play_write', a: p => [p[3]] }),
-  R('DELETE', '/api/play/posts/:id/like', handlePlayUnlike, { rate: 'play_write', a: p => [p[3]] }),
-  R('GET', '/api/play/posts/:id', handlePlayPostDetail, { a: p => [p[3]] }),
-  R('DELETE', '/api/play/posts/:id', handlePlayDeletePost, { rate: 'play_write', a: p => [p[3]] }),
-  R('GET', '/api/play/profile/:id', handlePlayGetProfile, { key: true, a: p => [p[3]] }),
-  R('GET', '/api/play/profile/:id/posts', handlePlayProfilePosts, { key: true, a: p => [p[3]] }),
+  R('POST', '/api/play/posts/:id/comments', handlePlayCreateComment, { session: true, authMsg: '请先登录', rate: 'play_comment', a: p => [p[3]] }),
+  R('POST', '/api/play/posts/:id/like', handlePlayLike, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
+  R('DELETE', '/api/play/posts/:id/like', handlePlayUnlike, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
+  R('GET', '/api/play/posts/:id', handlePlayPostDetail, { session: 'optional', a: p => [p[3]] }),
+  R('DELETE', '/api/play/posts/:id', handlePlayDeletePost, { session: true, authMsg: '请先登录', rate: 'play_write', a: p => [p[3]] }),
+  R('GET', '/api/play/profile/:id', handlePlayGetProfile, { session: 'optional', key: true, a: p => [p[3]] }),
+  R('GET', '/api/play/profile/:id/posts', handlePlayProfilePosts, { session: 'optional', key: true, a: p => [p[3]] }),
   R('GET', '/api/play/profile/:id/following', handlePlayFollowList, { a: p => [p[3], 'following'] }),
   R('GET', '/api/play/profile/:id/followers', handlePlayFollowList, { a: p => [p[3], 'followers'] }),
 
@@ -205,26 +207,14 @@ export function scopeAllows(method, parts) {
   return !!(r && r.key);
 }
 
-/** 角色通过后把 UID 注入请求上下文；解析不到就明确 401，绝不把 null 传下去。 */
-async function resolveAndBindUid(request, env, corsHeaders) {
-  const uid = await getUserId(request, env);
-  if (!uid) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
-  bindRequestUid(request, uid);
-  return null;
-}
-
-/** 管理员角色闸门：统一在路由分发前执行 */
 export async function checkRole(request, env, route, method, corsHeaders) {
   if (!route.role) return null;
   const need = typeof route.role === 'function' ? route.role(method) : route.role;
   if (!need) return null;
-  const role = await getAdminRole(request, env);
-  if (need === 'admin' && role !== null) {
-    return await resolveAndBindUid(request, env, corsHeaders);
-  }
-  if (need === 'write' && role === 'write') {
-    return await resolveAndBindUid(request, env, corsHeaders);
-  }
+  // 身份由闸门链统一解析并绑定，这里只读上下文，避免第二次凭证校验。
+  const role = adminRoleFor(getRequestUid(request), env);
+  if (need === 'admin' && role !== null) return null;
+  if (need === 'write' && role === 'write') return null;
   return jsonResp({
     error: role === 'readonly' ? '只读管理员仅可查看，不能执行写操作' : 'Admin only',
   }, 403, corsHeaders);

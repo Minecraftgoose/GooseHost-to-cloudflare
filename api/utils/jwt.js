@@ -135,7 +135,7 @@ async function getUserId(request, env) {
  *   · readonly 只读管理员 —— ADMIN_READONLY_USER_IDS，新增
  *
  * 只读管理员能进后台看所有数据，但任何写操作都会被拒绝（主闸门在 api/index.js
- * 的管理员路由段统一拦，handler 内还有第二道校验）。
+ * 的管理员路由段统一拦，handler 只读请求上下文）。
  *
  * 为什么用「只读列表优先」：万一同一个 UID 被误填进两个列表，取权限更小的那个
  * 更安全 —— 配置失误只会导致管理员临时失去写权限（删掉即可恢复，可逆），

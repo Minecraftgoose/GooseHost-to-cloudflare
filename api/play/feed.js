@@ -1,13 +1,14 @@
 // ===== 关注的人的动态 =====
 
-import { getUserId } from '../utils/jwt.js';
+
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { decoratePosts, pageParams, ensureProfile } from './util.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 // GET /api/play/feed - 关注流（登录）
 export async function handlePlayFeed(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
   const url = new URL(request.url);

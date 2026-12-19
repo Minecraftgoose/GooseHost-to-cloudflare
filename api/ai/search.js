@@ -5,9 +5,10 @@
 // 等于给每次对话白加 1～5 秒，还会把 prompt 撑长、拖慢首 token。
 // 现在改成：模型想搜 → 前端调本接口 → 拿到结构化结果 → 回喂模型。
 
-import { getUserId } from '../utils/jwt.js';
+
 import { jsonResp } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 const MAX_QUERY = 500;
 const DEFAULT_MAX_RESULTS = 5;
@@ -59,7 +60,7 @@ async function tavilySearch(query, env) {
  * 需要登录（避免被当成免费搜索接口滥用），但不限流（AI 链路不设限流）。
  */
 export async function handleAiSearch(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
   const __b = await readBody(request, corsHeaders);

@@ -2,7 +2,8 @@
 // 款式全部存在 gh_avatar_frame 表里，后台增删改价即生效，不需要再跑 SQL。
 // 扣币与发货由 frame_purchase 函数在单个事务里完成，Worker 不自己算余额。
 
-import { getUserId, isApiKeyRequest, getAdminRole } from './utils/jwt.js';
+import { getAdminRole } from './utils/jwt.js';
+import { getRequestUid } from './utils/request-context.js';
 import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
 import { ensureProfile } from './play/util.js';
@@ -13,12 +14,8 @@ import { readBody } from './utils/guard.js';
 const FRAME_FIELDS = 'id, name, description, tag, price, image_url, thumb_url, inner_ratio, enabled, sort, created_at, updated_at';
 
 function sessionUid(request, env, corsHeaders) {
-  if (isApiKeyRequest(request)) {
-    return { err: jsonResp({ error: '头像框操作需使用登录会话' }, 403, corsHeaders) };
-  }
-  return getUserId(request, env).then(uid =>
-    uid ? { uid } : { err: jsonResp({ error: 'Unauthorized' }, 401, corsHeaders) }
-  );
+  const uid = getRequestUid(request);
+  return uid ? { uid } : { err: jsonResp({ error: 'Unauthorized' }, 401, corsHeaders) };
 }
 
 /** 只允许站内绝对路径或 http(s) 外链，挡掉 javascript: / 协议相对地址 */

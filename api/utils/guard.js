@@ -2,7 +2,24 @@
 
 import { jsonResp } from './response.js';
 import { checkRateLimit } from './rate-limit.js';
-import { getUserId, isApiKeyRequest } from './jwt.js';
+import { getUserId, bearerToken } from './jwt.js';
+import { getRequestUid } from './request-context.js';
+
+// 每请求只解析一次凭证：WeakMap 以 request 为键，存 Promise 以便并发复用。
+const uidPromises = new WeakMap();
+
+/** 会话身份的唯一解析入口。闸门链调用后把 UID 写入请求上下文，handler 一律读上下文。 */
+export async function resolveSessionUid(request, env) {
+  if (!bearerToken(request)) return null;   // 公开接口无凭证时零成本返回
+  const cached = getRequestUid(request);
+  if (cached) return cached;
+  let p = uidPromises.get(request);
+  if (!p) {
+    p = Promise.resolve().then(() => getUserId(request, env));
+    uidPromises.set(request, p);
+  }
+  return await p;
+}
 
 /** 请求体硬上限：任何 JSON 入口都不得先解码再校验。 */
 export const DEFAULT_BODY_LIMIT = 2 * 1024 * 1024;
@@ -41,12 +58,3 @@ export async function requireRateLimit(request, env, action = 'normal', keyExtra
   }, 429, corsHeaders);
 }
 
-/** 登录会话身份：API Key 凭证在此明确拒绝。 */
-export async function requireSession(request, env, corsHeaders = {}) {
-  if (isApiKeyRequest(request)) {
-    return { err: jsonResp({ error: '该操作需使用登录会话' }, 403, corsHeaders) };
-  }
-  const uid = await getUserId(request, env);
-  if (!uid) return { err: jsonResp({ error: 'Unauthorized' }, 401, corsHeaders) };
-  return { uid };
-}

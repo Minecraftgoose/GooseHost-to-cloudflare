@@ -1,7 +1,8 @@
-import { getUserId } from './utils/jwt.js';
+
 import { jsonResp } from './utils/response.js';
 import { makeSupabase } from './utils/supabase.js';
 import { readBody } from './utils/guard.js';
+import { getRequestUid } from './utils/request-context.js';
 
 const MACOS_API = 'https://dev.macos.goose.cc.cd';
 
@@ -12,7 +13,7 @@ function siteUrl(site) {
 
 // POST /api/macos/submit - 提交站点到 macOS 开发者计划
 export async function handleMacosSubmit(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
 
@@ -88,7 +89,7 @@ export async function handleMacosSubmit(request, env, corsHeaders) {
 
 // GET /api/macos/status?slug=xxx - 查询站点审核状态
 export async function handleMacosStatus(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
   const url = new URL(request.url);

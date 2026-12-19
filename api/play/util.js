@@ -1,14 +1,15 @@
 // ===== 广场（Playground）公共工具 =====
 
-import { getUserId } from '../utils/jwt.js';
+
 import { makeSupabase } from '../utils/supabase.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 const AI_NAME = '小鹅C';
 
 // 可选登录态：公开接口也能调用，登录了就带上 userId
 async function optionalUserId(request, env) {
   try {
-    return await getUserId(request, env);
+    return getRequestUid(request);
   } catch {
     return null;
   }

@@ -1,6 +1,6 @@
 // ===== 多文件站点文件级操作=====
 
-import { getUserId } from '../utils/jwt.js';
+
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { QUOTA_COLUMNS, quotaFor, utf8Bytes } from '../utils/site-quota.js';
@@ -8,9 +8,10 @@ import { listAllFileItems } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { readBody } from '../utils/guard.js';
 import { MIME, isSafePath, checkExt, extOf } from '../utils/project-common.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 async function authSite(env, request, slug, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return { err: jsonResp({ error: 'Unauthorized' }, 401, corsHeaders) };
   const supabase = makeSupabase(env);
   const { data: site, error } = await supabase

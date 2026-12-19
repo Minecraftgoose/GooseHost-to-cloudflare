@@ -1,11 +1,12 @@
 // ===== 广场评论（多级 + @小鹅C） =====
 
-import { getUserId, isAdmin } from '../utils/jwt.js';
+import { isAdmin } from '../utils/jwt.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { loadProfiles, buildCommentTree, cleanText } from './util.js';
 import { askGooseC, mentionsGooseC } from './ai.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 const MAX_CONTENT = 5000;
 
@@ -68,7 +69,7 @@ function buildThread(rows, profiles, targetId) {
 
 // POST /api/play/posts/:id/comments - 发表评论（登录）
 export async function handlePlayCreateComment(request, env, corsHeaders, postId) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
 
@@ -200,7 +201,7 @@ export async function handlePlayCreateComment(request, env, corsHeaders, postId)
 
 // DELETE /api/play/comments/:id - 删除评论（本人 / 管理员）
 export async function handlePlayDeleteComment(request, env, corsHeaders, commentId) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
   try {

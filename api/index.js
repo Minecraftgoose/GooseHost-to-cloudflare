@@ -2,13 +2,13 @@
 
 import { getCorsHeaders } from './utils/cors.js';
 import { jsonResp } from './utils/response.js';
-import { bindRequestContext } from './utils/request-context.js';
+import { bindRequestContext, bindRequestUid } from './utils/request-context.js';
 import { evaluateBlock, getClientIp } from './utils/block-rules.js';
 import { recordBlockHit } from './utils/block-audit.js';
 import { shouldBlockDuringLockdown } from './utils/emergency.js';
 import { isPublicSiteRead, shieldPublicSite } from './utils/site-shield.js';
 import { enforceApiKeyScope } from './utils/apikey-scope.js';
-import { requireRateLimit } from './utils/guard.js';
+import { requireRateLimit, resolveSessionUid } from './utils/guard.js';
 import { matchRoute, checkRole, notFound } from './routes.js';
 
 function makeHandler(inner) {
@@ -35,7 +35,8 @@ export default {
 
     if (method === 'OPTIONS') return new Response('', { status: 200, headers: corsHeaders });
 
-    // 顺序固定：CORS → IP 硬封 → 公开站点防护 → 熔断 → 作用域 → 角色 → 限流 → 业务
+    // 顺序固定：CORS → IP 硬封 → 公开站点防护 → 熔断 → 作用域 → 限流 → 身份 → 角色 → 业务
+    // 身份解析放在限流之后：无效凭证洪水先被限流挡住，不会绕过配额去打 Supabase Auth。
     let verdict;
     try {
       verdict = await evaluateBlock(request, env, url.pathname, pathParts);
@@ -74,15 +75,23 @@ export default {
       return notFound('页面不存在');
     }
 
-    const denied = await checkRole(request, env, route, method, corsHeaders);
-    if (denied) return denied;
-
     if (route.rate) {
       for (const action of Array.isArray(route.rate) ? route.rate : [route.rate]) {
         const limited = await requireRateLimit(request, env, action, null, corsHeaders);
         if (limited) return limited;
       }
     }
+
+    // 身份只在这里解析一次，结果写入请求上下文；handler 一律读上下文，不再各自解 JWT。
+    // session: true = 必须登录（失败直接 401）；'optional' / 未声明 = 允许匿名继续。
+    const uid = await resolveSessionUid(request, env);
+    if (uid) bindRequestUid(request, uid);
+    if (route.session === true && !uid) {
+      return jsonResp({ error: route.authMsg || 'Unauthorized' }, 401, corsHeaders);
+    }
+
+    const denied = await checkRole(request, env, route, method, corsHeaders);
+    if (denied) return denied;
 
     return await route.h(request, env, corsHeaders, ...route.a(pathParts));
   }),

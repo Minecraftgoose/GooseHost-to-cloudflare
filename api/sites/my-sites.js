@@ -1,11 +1,12 @@
 // ===== 获取用户站点列表 =====
 
-import { getUserId } from '../utils/jwt.js';
+
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 export async function handleMySites(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
 

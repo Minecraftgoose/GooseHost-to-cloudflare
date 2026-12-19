@@ -269,14 +269,6 @@ export async function fetchOwnerSites(supabase, uid) {
 }
 
 /** 把 Auth 用户数组转成 Map（仅用于已经拿到的**小集合**，绝不用于全量） */
-export function ownerIndex(users) {
-  const map = new Map();
-  for (const u of users) {
-    const p = publicUser(u);
-    if (p?.id) map.set(p.id, p);
-  }
-  return map;
-}
 
 export function buildSitePath(s) {
   const slug = encodeURIComponent(s.name || '');
@@ -309,10 +301,6 @@ export function siteView(s, owners, env) {
 }
 
 /** 当天 00:00（Asia/Shanghai）的毫秒时间戳 —— 仅前端展示辅助，热路径已不用 */
-export function todayStartCST() {
-  const date = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-  return Date.parse(`${date}T00:00:00+08:00`);
-}
 
 export function parseTime(v) {
   const t = v ? Date.parse(v) : NaN;

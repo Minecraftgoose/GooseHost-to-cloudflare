@@ -4,9 +4,10 @@
 // API Key 来自环境变量，前端拿不到也改不了。
 // 与 /api/ai/chat 一样受「账号级」限制：只允许登录会话。
 
-import { getUserId, isApiKeyRequest } from '../utils/jwt.js';
+
 import { jsonResp } from '../utils/response.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 const AGNES_BASE = 'https://api.agnes-ai.cn/v1';
 const DEFAULT_IMAGE_MODEL = 'agnes-image-2.1-flash';
@@ -19,11 +20,7 @@ const ALLOWED_SIZE = new Set([
 
 export async function handleAiImage(request, env, corsHeaders) {
   // 生图按量计费，与 AI 聊天同理：不接受 API 密钥
-  if (isApiKeyRequest(request)) {
-    return jsonResp({ error: '生图需使用登录会话' }, 403, corsHeaders);
-  }
-
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
   // 限流由路由表统一声明 ai_image 档位（10 次/分钟），与 chat 各自独立计数。

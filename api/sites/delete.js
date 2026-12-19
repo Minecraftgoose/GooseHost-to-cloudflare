@@ -1,15 +1,16 @@
 // ===== 删除站点 =====
 
-import { getUserId, isValidSlug } from '../utils/jwt.js';
+import { isValidSlug } from '../utils/jwt.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { removeSiteFiles } from '../utils/storage-cleanup.js';
 import { readBody } from '../utils/guard.js';
 import { normalizeSlug } from '../utils/site-quota.js';
+import { getRequestUid } from '../utils/request-context.js';
 // 无 Worker 端缓存：删完库里立刻可读，不需要任何失效动作。
 
 export async function handleDelete(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
 

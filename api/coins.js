@@ -1,13 +1,14 @@
 // ===== 鹅币：商品、签到、购买与流水 =====
 // 发币与扣币都在数据库函数内完成，Worker 只传用户与参数。
 
-import { getUserId, isApiKeyRequest, getAdminRole } from './utils/jwt.js';
+import { getAdminRole } from './utils/jwt.js';
 import { makeSupabase } from './utils/supabase.js';
 import { jsonResp } from './utils/response.js';
 import { QUOTA_COLUMNS, quotaFor, pricingFrom, remainingCoins, previewQuota, normalizeSlug } from './utils/site-quota.js';
 import { safeUserBriefs, withUserBriefs, searchableUserText, memoryPagination } from './utils/admin-data.js';
 import { callRpc } from './utils/rpc.js';
 import { readBody } from './utils/guard.js';
+import { getRequestUid } from './utils/request-context.js';
 
 function todayCN() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -18,10 +19,7 @@ function todayCN() {
 export const callCoinRpc = callRpc;
 
 async function sessionUid(request, env, corsHeaders) {
-  if (isApiKeyRequest(request)) {
-    return { err: jsonResp({ error: '鹅币操作需使用登录会话' }, 403, corsHeaders) };
-  }
-  const uid = await getUserId(request, env);
+  const uid = getRequestUid(request);
   if (!uid) return { err: jsonResp({ error: 'Unauthorized' }, 401, corsHeaders) };
   return { uid };
 }

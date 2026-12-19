@@ -1,11 +1,12 @@
 // ===== 广场帖子 =====
 
-import { getUserId, isAdmin } from '../utils/jwt.js';
+import { isAdmin } from '../utils/jwt.js';
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { getPublicBaseUrl } from '../utils/site-url.js';
 import { ensureProfile, decoratePosts, pageParams, cleanText, optionalUserId } from './util.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 const MAX_TITLE = 120;
 const MAX_CONTENT = 20000;
@@ -80,7 +81,7 @@ export async function handlePlayPostDetail(request, env, corsHeaders, postId) {
 
 // POST /api/play/posts - 发帖（登录）
 export async function handlePlayCreatePost(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
 
@@ -156,7 +157,7 @@ export async function handlePlayCreatePost(request, env, corsHeaders) {
 
 // DELETE /api/play/posts/:id - 删帖（本人 / 管理员）
 export async function handlePlayDeletePost(request, env, corsHeaders, postId) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
   try {
@@ -183,7 +184,7 @@ export async function handlePlayDeletePost(request, env, corsHeaders, postId) {
 
 // GET /api/play/my-sites - 我可发布的站点（登录）
 export async function handlePlayMySites(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
   try {

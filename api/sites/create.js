@@ -1,7 +1,7 @@
 // ===== 创建站点 =====
 
 import { marked } from 'marked';
-import { getUserId, isValidSlug } from '../utils/jwt.js';
+import { isValidSlug } from '../utils/jwt.js';
 import { getClientIP } from '../utils/rate-limit.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
@@ -12,9 +12,10 @@ import { guardSiteContent, guardResponse } from '../utils/site-guard.js';
 import { requireRateLimit } from '../utils/guard.js';
 import { handleCreateProject } from './project.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 export async function handleCreate(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
 

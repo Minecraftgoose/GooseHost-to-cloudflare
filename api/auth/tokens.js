@@ -9,7 +9,7 @@
 //       不接受「用 API Key 再创建 API Key」—— 避免凭证被拿去自我增殖。
 
 import { jsonResp } from '../utils/response.js';
-import { getUserId, isApiKeyRequest } from '../utils/jwt.js';
+
 import {
   createUserKey,
   listUserKeys,
@@ -17,18 +17,14 @@ import {
   MAX_KEYS_PER_USER
 } from '../utils/apikey.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 async function currentUserId(request, env) {
-  return await getUserId(request, env);
+  return getRequestUid(request);
 }
 
 // GET /api/tokens
 export async function handleListTokens(request, env, corsHeaders) {
-  // 不允许用 API Key 管理 API Key
-  if (isApiKeyRequest(request)) {
-    return jsonResp({ error: '管理 API Key 需使用登录会话' }, 403, corsHeaders);
-  }
-
   const userId = await currentUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
@@ -43,10 +39,6 @@ export async function handleListTokens(request, env, corsHeaders) {
 
 // POST /api/tokens  body: { name?: string }
 export async function handleCreateToken(request, env, corsHeaders) {
-  if (isApiKeyRequest(request)) {
-    return jsonResp({ error: '创建 API Key 需使用登录会话' }, 403, corsHeaders);
-  }
-
   const userId = await currentUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
@@ -80,10 +72,6 @@ export async function handleCreateToken(request, env, corsHeaders) {
 
 // DELETE /api/tokens/:id
 export async function handleRevokeToken(request, env, corsHeaders, keyId) {
-  if (isApiKeyRequest(request)) {
-    return jsonResp({ error: '吊销 API Key 需使用登录会话' }, 403, corsHeaders);
-  }
-
   const userId = await currentUserId(request, env);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 

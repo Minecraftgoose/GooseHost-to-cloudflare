@@ -1,12 +1,13 @@
 // ===== 获取站点文件内容 =====
 
-import { getUserId, isValidSlug } from '../utils/jwt.js';
+import { isValidSlug } from '../utils/jwt.js';
 import { makeSupabase, storageUrl } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { normalizeSlug } from '../utils/site-quota.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 export async function handleGetFile(request, env, corsHeaders, slug) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
   const actualSlug = normalizeSlug(slug);

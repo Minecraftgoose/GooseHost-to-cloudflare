@@ -1,12 +1,13 @@
 // ===== 广场用户资料 · 关注 · 主页 =====
 
-import { getUserId } from '../utils/jwt.js';
+
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import {
   ensureProfile, publicProfile, decoratePosts, pageParams, cleanText, optionalUserId
 } from './util.js';
 import { readBody } from '../utils/guard.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 // GET /api/play/profile/:id - 用户主页（公开）
 export async function handlePlayGetProfile(request, env, corsHeaders, userId) {
@@ -104,7 +105,7 @@ export async function handlePlayFollowList(request, env, corsHeaders, userId, ty
 
 // POST /api/play/follow - 关注（登录）
 export async function handlePlayFollow(request, env, corsHeaders) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
 
@@ -130,7 +131,7 @@ export async function handlePlayFollow(request, env, corsHeaders) {
 
 // DELETE /api/play/follow/:id - 取关（登录）
 export async function handlePlayUnfollow(request, env, corsHeaders, targetId) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
   try {
     const supabase = makeSupabase(env);
@@ -148,7 +149,7 @@ export async function handlePlayUnfollow(request, env, corsHeaders, targetId) {
 
 // POST /api/play/posts/:id/like - 点赞（登录）
 export async function handlePlayLike(request, env, corsHeaders, postId) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
 
 
@@ -171,7 +172,7 @@ export async function handlePlayLike(request, env, corsHeaders, postId) {
 
 // DELETE /api/play/posts/:id/like - 取消点赞（登录）
 export async function handlePlayUnlike(request, env, corsHeaders, postId) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: '请先登录' }, 401, corsHeaders);
   try {
     const supabase = makeSupabase(env);

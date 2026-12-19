@@ -3,8 +3,24 @@
 import { marked } from 'marked';
 import { makeSupabaseAnon, storageUrl } from '../utils/supabase.js';
 import { runInBackground } from '../utils/request-context.js';
+import { sanitizeMdHtml } from '../utils/sanitize-html.js';
 import { callRpc } from '../utils/rpc.js';
 import { normalizeSlug } from '../utils/site-quota.js';
+
+/** 所有 HTML 响应的基础安全头。 */
+const HTML_HEADERS = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
+/** Markdown 渲染页额外收紧：禁止外连、对象、表单、frame 与 base 劫持。
+ *  页面自带一个内联脚本（代码复制按钮），故 script-src 保留 unsafe-inline，
+ *  但 connect-src 'none' 可挡住 XSS 用 fetch 外带本地令牌。 */
+const MD_HTML_HEADERS = {
+  ...HTML_HEADERS,
+  'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.bootcdn.net; img-src https: data:; font-src https://cdn.bootcdn.net https://host.goose.gs.cn; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
+};
 
 // 配置 marked 生成 URL-safe 的 heading ID
 marked.use({
@@ -30,17 +46,6 @@ marked.use({
 
 function escapeHtml(str) {
   return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-/** marked 默认允许原始 HTML，这里剥离可执行标签与事件属性后再插入页面。 */
-function sanitizeMdHtml(html) {
-  return String(html)
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '')
-    .replace(/<(object|embed|link|meta|base|form)\b[^>]*>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src|action|formaction)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"')
-    .replace(/srcdoc\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
 }
 
 function render404Page(msg) {
@@ -139,11 +144,11 @@ function render404Page(msg) {
 export function notFound(msg) {
   return new Response(render404Page(msg || '页面不存在'), {
     status: 404,
-    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    headers: HTML_HEADERS
   });
 }
 
-export async function handleServeSite(request, env, corsHeaders, slug) {
+export async function handleServeSite(request, env, _corsHeaders, slug) {
   const supabase = makeSupabaseAnon(env);
 
   const actualSlug = normalizeSlug(slug);
@@ -155,7 +160,7 @@ export async function handleServeSite(request, env, corsHeaders, slug) {
     .maybeSingle();
 
   if (siteError || !site) {
-    return new Response(render404Page('站点不存在'), { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    return new Response(render404Page('站点不存在'), { status: 404, headers: HTML_HEADERS });
   }
 
   const isMdSite = site.type === 'md';
@@ -170,7 +175,7 @@ export async function handleServeSite(request, env, corsHeaders, slug) {
   });
 
   if (!storageRes.ok) {
-    return new Response(render404Page('内容未找到'), { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    return new Response(render404Page('内容未找到'), { status: 404, headers: HTML_HEADERS });
   }
 
   // 计数与页面内容无关：用 ctx.waitUntil 放到响应之后，不再计入 TTFB。
@@ -444,17 +449,11 @@ export async function handleServeSite(request, env, corsHeaders, slug) {
 </body>
 </html>`;
     return new Response(html, {
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'public, max-age=300'
-      }
+      headers: { ...MD_HTML_HEADERS, 'Cache-Control': 'public, max-age=300' }
     });
   }
 
   return new Response(content, {
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'public, max-age=300'
-    }
+    headers: { ...HTML_HEADERS, 'Cache-Control': 'public, max-age=300' }
   });
 }

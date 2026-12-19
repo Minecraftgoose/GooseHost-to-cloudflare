@@ -5,14 +5,15 @@
 // 伪装成「没有文件」。现在统一走 storage-cleanup.js 的数据库 RPC，
 // 一次查询拿全，失败直接冒泡成 500。
 
-import { getUserId } from '../utils/jwt.js';
+
 import { makeSupabase } from '../utils/supabase.js';
 import { jsonResp } from '../utils/response.js';
 import { listAllFileItems } from '../utils/storage-cleanup.js';
 import { QUOTA_COLUMNS, quotaFor, normalizeSlug } from '../utils/site-quota.js';
+import { getRequestUid } from '../utils/request-context.js';
 
 export async function handleSiteFiles(request, env, corsHeaders, slug) {
-  const userId = await getUserId(request, env);
+  const userId = getRequestUid(request);
   if (!userId) return jsonResp({ error: 'Unauthorized' }, 401, corsHeaders);
 
   const actualSlug = normalizeSlug(slug);
