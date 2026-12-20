@@ -143,7 +143,8 @@ export function parseCidr(value) {
 
 const compiledCache = new WeakMap();
 
-/** 预编译快照；同一快照对象在本 isolate 内只编译一次 */
+/** 预编译快照。compiledCache 以快照对象为键；热路径的 memo 是 per-request，
+ *  KV 的 json 读取每次返回新对象，因此实际是每请求编译一次（规则量很小，开销可忽略）。 */
 export function compileSnapshot(snap) {
   const hit = snap && typeof snap === 'object' ? compiledCache.get(snap) : null;
   if (hit) return hit;

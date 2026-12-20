@@ -4,7 +4,7 @@
         fetch(API_URL_FALLBACK + '/api/config')
             .then(r => r.json())
             .then(d => { if (d && d.apiUrl) API_URL = d.apiUrl; })
-            .catch(() => {});
+            .catch(function (e) { console.warn('[reset] /api/config 读取失败，使用默认 API 地址', e && e.message || e); });
 
         function getToken() {
             const params = new URLSearchParams(location.hash.slice(1));

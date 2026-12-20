@@ -155,7 +155,7 @@
         const configReady = fetch(API_URL_FALLBACK + '/api/config')
             .then(r => r.json())
             .then(d => { if (d && d.apiUrl) API_URL = d.apiUrl; })
-            .catch(() => {});
+            .catch(function (e) { console.warn('[playground] /api/config 读取失败，使用默认 API 地址', e && e.message || e); });
 
         bindGlobal();
 

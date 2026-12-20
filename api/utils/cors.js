@@ -58,7 +58,7 @@ function resolveOrigin(request, env) {
   if (ALLOWED_ORIGINS.includes(origin) || extra.includes(origin) || isSameSiteOrigin(origin)) {
     return origin;                                  // 精确回显，浏览器才认
   }
-  return null;                                      // 明确拒绝，交给上层返回可读错误
+  return null;                                      // 未登记来源；上层回显 fallback 并打拒绝标记
 }
 
 function getCorsHeaders(request, env) {
@@ -76,7 +76,8 @@ function getCorsHeaders(request, env) {
   // ---- 白名单模式 ----
   const allowed = resolveOrigin(request, env);
   if (!allowed) {
-    // 非法来源：仍然返回 CORS 头（带 fallback），但额外打标记便于排查
+    // 非法来源：仍回显 fallback 让浏览器给出可读的 CORS 错误，并打标记便于排查。
+    // 注意这不是服务端准入控制，Authorization 才是；业务照常执行。
     return {
       'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0],
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',

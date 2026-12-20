@@ -58,7 +58,7 @@ export async function batchUsersCore(supabase, env, body, adminId) {
     const ctx = await collectDeleteContext(supabase, env, parsed.ids, flags);
     const plan = buildDeleteBlockRules(ctx, parsed.ids, flags, env);
     if (plan.skipped.length) {
-      return { status: 503, data: { error: '联动封禁信息不完整，已中止删除', skipped: plan.skipped } };
+      return { status: 503, data: { error: plan.truncated ? '联动封禁规则数超过上限，已中止删除' : '联动封禁信息不完整，已中止删除', skipped: plan.skipped } };
     }
     blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
     blockRules.skipped += plan.skipped.length;

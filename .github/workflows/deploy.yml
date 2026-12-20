@@ -41,6 +41,9 @@ jobs:
       - name: Check frontend asset versions
         run: node ../scripts/check-asset-versions.mjs
 
+      - name: Check rate-limit action names
+        run: node ../scripts/check-rate-actions.mjs
+
       - name: Build (esbuild 打包 index.js -> worker.js)
         run: npm run build
 

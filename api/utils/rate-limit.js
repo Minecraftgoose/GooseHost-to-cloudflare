@@ -97,14 +97,14 @@ async function checkBySql(env, action, dim, cfg) {
   };
 }
 
-async function checkByBinding(env, action, bindingName, dim) {
+async function checkByBinding(env, action, bindingName, dim, cfg) {
   const binding = env?.[bindingName];
   if (!binding || typeof binding.limit !== 'function') return null;
   const r = await binding.limit({ key: `${action}:${dim}` });
   if (!r || typeof r.success !== 'boolean') throw new Error(`${bindingName} 返回格式异常`);
   return r.success
     ? { allowed: true, resetIn: 0, locked: false, source: 'binding' }
-    : { allowed: false, resetIn: 60, locked: false, source: 'binding' };
+    : { allowed: false, resetIn: cfg.windowSec, locked: false, source: 'binding' };
 }
 
 /** 组件异常时统一收敛：不允许任何请求因限流挂掉而畅通。 */
@@ -133,7 +133,7 @@ export async function checkRateLimit(request, env, action = 'normal', keyExtra =
 
   if (bindingName) {
     try {
-      const r = await checkByBinding(env, action, bindingName, dim);
+      const r = await checkByBinding(env, action, bindingName, dim, cfg);
       if (r) return r;
       console.warn('[rate-limit] binding 未绑定，降级到 SQL', { action, bindingName });
     } catch (err) {

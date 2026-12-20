@@ -2,7 +2,7 @@
         let API_URL = API_URL_FALLBACK;
         fetch(API_URL_FALLBACK + '/api/config').then(r => r.json()).then(d => {
             if (d && d.apiUrl) { window.API_URL = d.apiUrl; API_URL = d.apiUrl; }
-        }).catch(() => {});
+        }).catch(function (e) { console.warn('[dashboard] /api/config 读取失败，使用默认 API 地址', e && e.message || e); });
 
         let token = localStorage.getItem('sb_token');
         let user = JSON.parse(localStorage.getItem('sb_user') || 'null');
@@ -543,7 +543,7 @@
                             trackEl.style.setProperty('--ann-duration', duration + 's');
                         }
                     }
-                }).catch(() => {});
+                }).catch(function (e) { console.warn('[dashboard] 公告动画非关键失败', e && e.message || e); });
             } catch (e) { console.warn('[dashboard/app.js] 忽略非关键异常', typeof e !== 'undefined' ? (e && e.message) || e : ''); }
         })();
         (function bindShopTabs() {
@@ -557,7 +557,7 @@
                 new ResizeObserver(() => positionShopPill(false)).observe(bar);
             }
             if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(() => positionShopPill(false)).catch(() => {});
+                document.fonts.ready.then(() => positionShopPill(false)).catch(function (e) { console.warn('[dashboard] 字体就绪回调失败', e && e.message || e); });
             }
         })();
 
@@ -688,7 +688,7 @@
                 new ResizeObserver(function () { positionTypePill(false); }).observe(bar);
             }
             if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(function () { positionTypePill(false); }).catch(function () { });
+                document.fonts.ready.then(function () { positionTypePill(false); }).catch(function (e) { console.warn('[dashboard] 字体就绪回调失败', e && e.message || e); });
             }
         })();
 

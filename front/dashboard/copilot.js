@@ -829,7 +829,7 @@
             save: function (hist) {
                 return tx('readwrite', function (s) {
                     return s.put({ k: KEY, history: slim(hist), savedAt: Date.now() });
-                }).catch(function () { });
+                }).catch(function (e) { console.warn('[copilot] 历史保存失败（IndexedDB）', e && e.message || e); });
             },
             load: function () {
                 return tx('readonly', function (s) { return s.get(KEY); })
@@ -837,7 +837,7 @@
                     .catch(function () { return []; });
             },
             clear: function () {
-                return tx('readwrite', function (s) { return s.delete(KEY); }).catch(function () { });
+                return tx('readwrite', function (s) { return s.delete(KEY); }).catch(function (e) { console.warn('[copilot] 历史清空失败（IndexedDB）', e && e.message || e); });
             }
         };
     })();
@@ -1413,7 +1413,7 @@
             if (isNetworkError(e)) {
                 explainError(e).then(function (detail) {
                     if (detail && detail !== msg) pushMsg('system', detail);
-                }).catch(function () { });
+                }).catch(function (e) { console.warn('[copilot] 错误解释失败', e && e.message || e); });
             }
         } finally {
             busy = false;
@@ -1871,7 +1871,7 @@
                 history = h;
                 renderHistory();
             }
-        }).catch(function () { });
+        }).catch(function (e) { console.warn('[copilot] 历史读取失败（IndexedDB）', e && e.message || e); });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

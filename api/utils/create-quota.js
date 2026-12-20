@@ -5,15 +5,12 @@ import { isApiKeyRequest } from './jwt.js';
 import { jsonResp } from './response.js';
 import { callCoinRpc, loadPricing } from '../coins.js';
 import { QUOTA_COLUMNS, quotaFor, pricingFrom, previewQuota } from './site-quota.js';
+import { parseCoinAmount } from './coin-amount.js';
 
 const KB = 1024;
 
 export function parseCreateCoins(body) {
-    const raw = body?.buyCoins ?? body?.coins ?? 0;
-    if (raw === '' || raw == null) return 0;
-    const n = Number(raw);
-    if (!Number.isSafeInteger(n) || n < 0 || n > 1000000) return -1;
-    return n;
+    return parseCoinAmount(body?.buyCoins ?? body?.coins ?? 0);
 }
 
 function quotaWithKb(quota, totalKb) {
@@ -44,6 +41,7 @@ export async function applyCreateQuota({ env, supabase, corsHeaders, plan, userI
 
     let result;
     try {
+        // p_add_mb 是历史命名：实参为「鹅币数」，1 鹅币 = pricing.kbPerCoin KB，不是 1MB。
         result = await callCoinRpc(env, 'coin_purchase', {
             p_uid: userId,
             p_site: siteName,

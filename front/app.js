@@ -139,5 +139,5 @@
                 els.sites.textContent = num(d.total_sites);
                 els.visits.textContent = num(d.total_visits);
             })
-            .catch(function () { });
+            .catch(function (e) { console.warn('[app.js] 统计加载非关键失败', e && e.message || e); });
     })();

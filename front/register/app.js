@@ -8,7 +8,7 @@
                 if (d && d.apiUrl) { window.API_URL = d.apiUrl; API_URL = d.apiUrl; }
                 setupCaptcha(d && d.hcaptchaSiteKey);
             })
-            .catch(() => {});
+            .catch(function (e) { console.warn('[register] /api/config 读取失败，验证码可能不可用', e && e.message || e); });
 
         const E = window.GHAuthErrors;
 

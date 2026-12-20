@@ -10,7 +10,7 @@
                 }
                 setupCaptcha(d && d.hcaptchaSiteKey);
             })
-            .catch(() => {});
+            .catch(function (e) { console.warn('[login] /api/config 读取失败，验证码可能不可用', e && e.message || e); });
 
         function activateDotBg() {
             const bgLayer = document.getElementById('bgLayer');
@@ -49,7 +49,7 @@
                             }));
                         }
                     })
-                    .catch(function () { })
+                    .catch(function (e) { console.warn('[login] 登录态预检失败', e && e.message || e); })
                     .finally(function () {
                         setTimeout(function() { location.href = '/dashboard'; }, 1500);
                     });

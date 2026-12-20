@@ -96,9 +96,15 @@ export function buildDeleteBlockRules(ctx, uids, flags, env) {
   const rules = [];
   const seen = new Set();
   const skipped = [];
-  const push = (r) => {
+  // 去重（同一 IP 被多个用户共享）属正常；触到上限则必须进 skipped，
+  // 让调用方 503 中止删除，绝不能把「没封成」伪装成「已封完」。
+  const push = (r, uid) => {
     const k = r.kind + ':' + r.value;
-    if (seen.has(k) || rules.length >= MAX_RULES) return;
+    if (seen.has(k)) return;
+    if (rules.length >= MAX_RULES) {
+      skipped.push({ uid, reason: `规则数超过上限 ${MAX_RULES}` });
+      return;
+    }
     seen.add(k);
     rules.push(r);
   };
@@ -106,7 +112,7 @@ export function buildDeleteBlockRules(ctx, uids, flags, env) {
     const c = ctx.get(uid);
     if (!c) continue;
     if (flags.blockEmail) {
-      if (c.email) push({ kind: 'email_domain', value: c.email, mode: 'block', enabled: true, note: '删除用户时拉黑邮箱' });
+      if (c.email) push({ kind: 'email_domain', value: c.email, mode: 'block', enabled: true, note: '删除用户时拉黑邮箱' }, uid);
       else skipped.push({ uid, reason: '无可用邮箱' });
     }
     if (flags.blockSignupIp) {
@@ -116,11 +122,11 @@ export function buildDeleteBlockRules(ctx, uids, flags, env) {
         push({
           kind: 'ip', value: ip, mode: 'block', enabled: true,
           note: ip === c.signupIp ? '删除用户时拦截注册 IP' : '删除用户时拦截建站 IP（无注册记录）',
-        });
+        }, uid);
       }
     }
   }
-  return { rules, skipped };
+  return { rules, skipped, truncated: skipped.some(s => s.reason.startsWith('规则数超过上限')) };
 }
 
 /** 一次性 upsert（同值已存在的观察规则直接升级为拦截），随后重发快照 */

@@ -64,7 +64,7 @@ export async function handleAdminDeleteUser(request, env, corsHeaders, fallbackU
       const ctx = await collectDeleteContext(supabase, env, [targetUserId], flags);
       const plan = buildDeleteBlockRules(ctx, [targetUserId], flags, env);
       if (plan.skipped.length) {
-        return jsonResp({ error: '联动封禁信息不完整，已中止删除', skipped: plan.skipped }, 503, corsHeaders);
+        return jsonResp({ error: plan.truncated ? '联动封禁规则数超过上限，已中止删除' : '联动封禁信息不完整，已中止删除', skipped: plan.skipped }, 503, corsHeaders);
       }
       blockRules = await applyDeleteBlockRules(supabase, env, plan.rules);
       blockRules.skipped += plan.skipped.length;

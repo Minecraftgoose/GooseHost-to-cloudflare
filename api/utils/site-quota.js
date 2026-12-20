@@ -50,13 +50,17 @@ export function zipB64Limit(quota) {
   return Math.min(Math.ceil(quota.totalBytes * 4 / 3 * 1.1), 40 * 1024 * 1024);
 }
 
+/**
+ * 定价里只有 kb_per_coin 与 max_coins 参与 Worker 侧判定。
+ * 额度上限（cap）由 quotaFor / QUOTA_DEFAULTS 决定，与扣额度的 coin_purchase RPC
+ * 保持一致；SKU config 里即便写了 cap_project_kb / cap_single_kb 也不读取，
+ * 避免留一个「看起来可配、实际不生效」的假象。
+ */
 export function pricingFrom(skuConfig) {
   const c = skuConfig || {};
   const d = QUOTA_DEFAULTS;
   return {
     kbPerCoin: intOr(c.kb_per_coin, d.kbPerCoin),
-    capProjectKb: intOr(c.cap_project_kb, d.capProjectKb),
-    capSingleKb: intOr(c.cap_single_kb, d.capSingleKb),
     maxCoins: intOr(c.max_coins, d.maxCoins),
   };
 }

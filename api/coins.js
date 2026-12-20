@@ -9,6 +9,7 @@ import { safeUserBriefs, withUserBriefs, searchableUserText, memoryPagination } 
 import { callRpc } from './utils/rpc.js';
 import { readBody } from './utils/guard.js';
 import { getRequestUid } from './utils/request-context.js';
+import { parseCoinAmount, parseCoinDelta } from './utils/coin-amount.js';
 
 function todayCN() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -144,14 +145,15 @@ export async function handleCoinPurchase(request, env, corsHeaders) {
   if (__b.err) return __b.err;
   const body = __b.body;
   const site = normalizeSlug(body?.site);
-  const coins = Number(body?.coins ?? body?.add_mb);
+  const coins = parseCoinAmount(body?.coins ?? body?.add_mb);
   if (body?.sku && body.sku !== 'site_quota') {
     return jsonResp({ error: '该商品暂未上架' }, 400, corsHeaders);
   }
-  if (!site || !Number.isInteger(coins)) {
+  if (!site || coins < 0) {
     return jsonResp({ error: '参数无效' }, 400, corsHeaders);
   }
   try {
+    // p_add_mb 是历史命名：实参为「鹅币数」，1 鹅币 = pricing.kbPerCoin KB。
     const r = await callCoinRpc(env, 'coin_purchase', {
       p_uid: auth.uid, p_site: site, p_add_mb: coins,
     });
@@ -224,8 +226,8 @@ export async function handleAdminCoinAdjust(request, env, corsHeaders) {
   if (__b.err) return __b.err;
   const body = __b.body;
   const uid = String(body?.user_id || '').trim();
-  const delta = Number(body?.delta);
-  if (!uid || !Number.isInteger(delta) || delta === 0) {
+  const delta = parseCoinDelta(body?.delta);
+  if (!uid || delta === null) {
     return jsonResp({ error: '参数无效' }, 400, corsHeaders);
   }
   try {

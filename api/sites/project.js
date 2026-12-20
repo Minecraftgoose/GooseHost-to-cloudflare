@@ -122,10 +122,14 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
     const prefix = `${userId}/${slugInput}/`;
     let oldItems = [];
     if (overwrite) {
+      // 覆盖更新必须先拿到旧文件清单，否则无法计算差集：
+      // 拿不到就中止，不能「只上传新文件、把旧文件留在公网」还返回成功。
+      // 此处尚未建站 / 扣币 / 上传，中止零副作用。
       try {
         oldItems = await listAllFileItems(env, 'projects', prefix);
       } catch (err) {
-        console.warn('[project] 旧文件列表读取失败，本次覆盖不清理差集', err?.message);
+        console.error('[project] 旧文件列表读取失败，中止覆盖:', err?.message);
+        return jsonResp({ error: '旧文件清单读取失败，覆盖已中止，请稍后重试' }, 503, corsHeaders);
       }
     }
 
@@ -174,15 +178,24 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
         body: data,
       }, env);
       if (!res.ok) {
+        let rollbackFailed = false;
         if (!overwrite) {
           const written = uploaded.map(u => `projects/${userId}/${slugInput}/${u}`);
           if (written.length) {
-            await supabase.storage.from('projects').remove(written).catch(() => {});
+            // storage.remove 返回 { error } 而非抛错，旧写法只挂了空 Promise catch，实际什么也没兜住。
+            try {
+              const rb = await supabase.storage.from('projects').remove(written);
+              if (rb?.error) throw new Error(rb.error.message || String(rb.error));
+            } catch (e) {
+              rollbackFailed = true;
+              console.error('[project] 上传失败后的回滚清理也失败，可能留下孤儿文件:', e?.message || e);
+            }
           }
           if (!purchaseDone) await supabase.from('gh_site').delete().eq('id', site.id);
         }
         return jsonResp({
-          error: purchaseDone ? '文件上传失败，额度已保留，请重试同名提交' : '文件上传失败，请稍后重试'
+          error: purchaseDone ? '文件上传失败，额度已保留，请重试同名提交' : '文件上传失败，请稍后重试',
+          ...(rollbackFailed ? { warning: '部分已上传文件可能残留，请重试同名提交以覆盖' } : {}),
         }, 500, corsHeaders);
       }
       uploaded.push(path);
@@ -193,7 +206,15 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
       const stale = oldItems.map(i => i.path).filter(pth => !keep.has(pth));
       if (stale.length) {
         const cleanErr = await removePaths(supabase, 'projects', stale);
-        if (cleanErr) console.warn('[project] 旧文件清理失败', cleanErr.message);
+        if (cleanErr) {
+          // 新文件已上传，但旧文件没清干净：明确失败，不更新 updated_at，
+          // 让调用方重试同名提交。绝不能返回 success: true 把残留文件留在公网。
+          console.error('[project] 旧文件清理失败，覆盖未完成:', cleanErr.message);
+          return jsonResp({
+            error: '新文件已上传，但旧文件清理失败，请重试同名提交',
+            staleCount: stale.length,
+          }, 503, corsHeaders);
+        }
       }
       await supabase.from('gh_site')
         .update({ updated_at: new Date().toISOString() })
