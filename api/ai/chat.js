@@ -443,6 +443,11 @@ export async function handleAiChat(request, env, corsHeaders) {
     errors, models, elapsedMs: Date.now() - t0,
     payloadBytes: (() => { try { return JSON.stringify(payload).length; } catch { return 0; } })(),
   });
+  // 判断是不是「整体被上游限流/不可用」，给前端一条可区分的文案。
+  // 旧代码直接引用从未定义的 allRateLimited，走到这条兜底路径就会抛
+  // ReferenceError 被主入口兜底成 500，用户反而看不到可读的 502。
+  const allRateLimited = errors.length > 0 &&
+    errors.every(e => /HTTP 429|HTTP 5\d\d|限流|rate.?limit/i.test(e));
   return jsonResp({
     error: allRateLimited
       ? '上游限流，暂时无法响应，请稍后再试'

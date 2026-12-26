@@ -19,7 +19,9 @@
     "uuid": "^14.0.0"
   },
   "devDependencies": {
+    "acorn": "^8.15.0",
     "esbuild": "^0.28.1",
+    "eslint-scope": "^8.4.0",
     "wrangler": "^4.156.0"
   }
 }

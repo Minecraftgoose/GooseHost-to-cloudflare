@@ -44,6 +44,9 @@ jobs:
       - name: Check rate-limit action names
         run: node ../scripts/check-rate-actions.mjs
 
+      - name: Check undefined identifiers (no-undef)
+        run: node ../scripts/check-undef.mjs
+
       - name: Build (esbuild 打包 index.js -> worker.js)
         run: npm run build
 

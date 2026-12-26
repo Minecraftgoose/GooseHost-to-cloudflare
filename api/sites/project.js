@@ -14,7 +14,7 @@ import { listAllFileItems, removePaths } from '../utils/storage-cleanup.js';
 import { guardSiteContent, guardResponse, textFilesFromProject } from '../utils/site-guard.js';
 import { callRpc } from '../utils/rpc.js';
 import { inspectZip } from '../utils/zip.js';
-import { ALLOWED_EXTS, isSafePath, extOf } from '../utils/project-common.js';
+import { ALLOWED_EXTS, MIME, isSafePath, extOf } from '../utils/project-common.js';
 import { fetchWithTimeout } from '../utils/fetch-with-timeout.js';
 
 function b64ToBytes(b64) {
@@ -35,8 +35,16 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
   const zipB64 = String(body?.zip || '');
   if (!zipB64) return jsonResp({ error: '缺少 zip 数据' }, 400, corsHeaders);
 
+  // 可回滚状态放在 try 外：异常路径同样要清理，不能只靠各分支手写回滚。
+  // 否则一次未捕获异常（如漏 import 的 ReferenceError）会留下「有站点记录、0 文件」的脏站点。
+  let supabase = null;
+  let site = null;
+  let createdNow = false;
+  let purchaseDone = false;
+  let uploaded = [];
+
   try {
-    const supabase = makeSupabase(env);
+    supabase = makeSupabase(env);
     const { data: existing } = await supabase.from('gh_site')
       .select(QUOTA_COLUMNS).eq('name', slugInput).maybeSingle();
     if (existing && (existing.owner_id !== userId || existing.type !== 'project')) {
@@ -51,7 +59,6 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
 
     const plannedQuota = plan.desired;
     let finalQuota = plannedQuota;
-    let purchaseDone = false;
     let purchaseResult = null;
 
     // 解码前：base64 字符数直接对照额度，不先分配任何字节数组。
@@ -133,8 +140,8 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
       }
     }
 
-    let site = existing;
-    const createdNow = !overwrite;
+    site = existing;
+    createdNow = !overwrite;
     if (!overwrite) {
       const ip = getClientIP(request);
       const { data: created, error: siteError } = await supabase.from('gh_site').insert({
@@ -165,7 +172,6 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
       return jsonResp({ error: `内容超过当前 ${finalQuota.totalKb}KB 额度` }, 400, corsHeaders);
     }
 
-    const uploaded = [];
     for (const [path, data] of toUpload) {
       const storagePath = `projects/${userId}/${slugInput}/${path}`;
       const res = await fetchWithTimeout(storageUrl(env, storagePath), {
@@ -231,7 +237,28 @@ export async function handleCreateProject(request, env, corsHeaders, body, userI
       purchase: purchaseResult
     }, 200, corsHeaders);
   } catch (err) {
-    return jsonResp({ error: err.message }, 500, corsHeaders);
+    console.error('[project] 建站异常，回滚已产生的副作用:', err?.message || err);
+    const warnings = [];
+    if (supabase) {
+      if (uploaded.length) {
+        try {
+          const rb = await supabase.storage.from('projects')
+            .remove(uploaded.map(u => `projects/${userId}/${slugInput}/${u}`));
+          if (rb?.error) throw new Error(rb.error.message || String(rb.error));
+        } catch (e) {
+          warnings.push('部分已上传文件可能残留，请重试同名提交以覆盖');
+          console.error('[project] 异常回滚清理失败:', e?.message || e);
+        }
+      }
+      if (createdNow && !purchaseDone && site?.id) {
+        try { await supabase.from('gh_site').delete().eq('id', site.id); }
+        catch (e) { warnings.push('临时站点记录清理失败，请重试同名提交'); }
+      }
+    }
+    return jsonResp({
+      error: purchaseDone ? '建站失败，额度已保留，请重试同名提交' : '建站失败，请稍后重试',
+      ...(warnings.length ? { warning: warnings.join('；') } : {}),
+    }, 500, corsHeaders);
   }
 }
 
@@ -290,7 +317,8 @@ export async function handleServeProject(request, env, corsHeaders, slug, subPat
     const dot = cand.lastIndexOf('.');
     const ext = dot === -1 ? '' : cand.slice(dot + 1).toLowerCase();
     // svg / xml 可携带脚本，按纯文本返回；html 补 CSP 防 base 劫持与表单外带。
-    // 用户站点与平台主站同源，localStorage 里的令牌仍需独立源才能彻底隔离。
+    // 主站在 host.goose.gs.cn、用户站点与 API 在 page.goose.gs.cn，二者本就不同源；
+    // 这里仍按内容类型收敛 MIME，避免用户上传内容被当作可执行文档解析。
     const scriptable = ext === 'svg' || ext === 'xml';
     const mime = scriptable ? 'text/plain; charset=utf-8' : (MIME[ext] || 'text/plain; charset=utf-8');
     const extra = (ext === 'html' || ext === 'htm')
